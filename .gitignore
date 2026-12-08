@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+.venv-build/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+*.partial.mp4
+
+# your own media and renders stay out of git
+output/
+test-clips/
+music/

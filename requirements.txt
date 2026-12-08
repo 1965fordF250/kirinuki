@@ -1,0 +1,2 @@
+# Running Kirinuki from source (Python 3.9+). Also needs ffmpeg installed.
+numpy>=1.24

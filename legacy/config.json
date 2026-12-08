@@ -1,0 +1,100 @@
+{
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "crf": 18,
+    "preset": "medium",
+    "loudness_lufs": -14
+  },
+
+  "defaults": {
+    "style": "rocket-league",
+    "layout": "zoom",
+    "captions": false,
+    "music": "random"
+  },
+
+  "audio": {
+    "clip_volume": 1.0,
+    "music_volume": 0.35,
+    "music_fade_in": 0.3,
+    "music_fade_out": 1.2
+  },
+
+  "captions": {
+    "model": "small",
+    "language": "en",
+    "font": "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+    "font_size": 86,
+    "color": "#FFFFFF",
+    "highlight_color": "#FFE000",
+    "outline": 8,
+    "y_position": 1380,
+    "words_per_line": 3,
+    "uppercase": true
+  },
+
+  "montage": {
+    "beats_per_clip": 8,
+    "goal_beat": 4,
+    "outro_beats": 2,
+    "slowmo_clips": [],
+    "slowmo_factor": 0.45,
+    "slow_lead": 0.2,
+    "cut_punch": 0.12,
+    "cut_flash": 0.25,
+    "beat_pulse": 0.03,
+    "clip_volume": 0.5,
+    "music_volume": 1.0,
+    "fade_out": 1.5
+  },
+
+  "styles": {
+    "rocket-league": {
+      "description": "Punchy montage look: boosted color and contrast, slow-mo + zoom punch + flash + shake on the goal.",
+      "grade": {
+        "contrast": 1.25,
+        "saturation": 1.6,
+        "brightness": 0.0,
+        "gamma": 1.08,
+        "s_curve": true,
+        "teal_orange": 0.06,
+        "sharpen": 0.8,
+        "vignette": true
+      },
+      "goal_fx": {
+        "enabled": true,
+        "reaction_lag": 0.3,
+        "slowmo_factor": 0.5,
+        "slow_before": 0.8,
+        "slow_after": 0.8,
+        "smooth_slowmo": false,
+        "zoom_amount": 0.25,
+        "zoom_rise": 0.1,
+        "zoom_decay": 0.8,
+        "flash": 0.7,
+        "flash_length": 0.08,
+        "shake_px": 18,
+        "shake_decay": 5.0,
+        "saturation_kick": 0.5,
+        "pitch_drop_audio": true
+      }
+    },
+
+    "clean": {
+      "description": "Light grade, no goal effects. Good default for other games.",
+      "grade": {
+        "contrast": 1.08,
+        "saturation": 1.15,
+        "brightness": 0.0,
+        "gamma": 1.0,
+        "s_curve": false,
+        "teal_orange": 0.0,
+        "sharpen": 0.4,
+        "vignette": false
+      },
+      "goal_fx": { "enabled": false }
+    }
+  }
+}
