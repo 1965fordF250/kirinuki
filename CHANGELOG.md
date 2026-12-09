@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1]
+
+- **Watch folder** has its own button next to the game, and shows the folder it's watching.
+- Features that don't apply to your clips now say why: Facecam and the 16:9 options when every
+  clip is already 9:16, the kill feed for Rocket League, and a tip about **Find highlights** when
+  no clip is a long recording.
+
 ## [0.3.0]
 
 Made for more games, and for clips with more than one big moment.

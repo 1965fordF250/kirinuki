@@ -185,6 +185,7 @@ button.chip { border: 0; cursor: pointer; }
 .region.feed > span, .region.feed > i { background: #ff6b8a; color: #fff; }
 .gamebar { display: flex; gap: 8px; align-items: center; margin: -2px 0 10px; }
 .gamebar select { width: auto; flex: 1; max-width: 230px; padding: 6px 10px; }
+.gamebar #watch-btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: var(--raise); display: grid; gap: 8px; }
 .panel hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 .panel .sub { margin: -2px 0 0 26px; }
@@ -330,14 +331,16 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
         <div class="gamebar">
           <label class="small" for="game" style="font-weight:650">Game</label>
           <select id="game"></select>
-          <button class="sm ghost" id="find-btn" aria-expanded="false" aria-controls="find-opts" title="How the big moments are found, and a folder to watch">⚙ Options</button>
+          <button class="sm ghost" id="find-btn" aria-expanded="false" aria-controls="find-opts" title="How the big moments are found">⚙ Detection</button>
+          <button class="sm ghost" id="watch-btn" aria-expanded="false" aria-controls="watch-opts" title="Add new clips by themselves as they're saved to a folder">📂 Watch folder</button>
         </div>
         <div id="find-opts" class="panel hidden">
           <label class="switch"><input type="checkbox" id="det-feed"> Watch the kill feed for kills <span class="muted small">(beta)</span></label>
           <div class="sub small muted" id="det-feed-note"></div>
           <label class="switch"><input type="checkbox" id="det-voice"> Listen to the voice chat for hype <span class="muted small">(“let's go”, “no way”)</span></label>
           <div class="sub small muted hidden" id="det-voice-note"></div>
-          <hr>
+        </div>
+        <div id="watch-opts" class="panel hidden">
           <label class="switch"><input type="checkbox" id="watch-on"> Add new clips from a folder as they're saved</label>
           <div class="sub row small"><span class="muted" id="watch-folder" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px">No folder chosen</span><button class="sm" id="watch-pick">Choose folder…</button></div>
           <div class="sub small muted">Your OBS, ShadowPlay, Medal or Steam replay folder works well.</div>
@@ -347,6 +350,7 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
           <div style="margin-top:12px"><button id="try-demo">▶ Try it with sample clips</button></div></div>
         <div id="clips-loading" class="muted small hidden" style="margin-top:8px" role="status"><span class="spinner"></span> <span id="clips-loading-text">Reading clips and finding the big moment…</span></div>
         <div id="clips" class="clips" role="listbox" aria-label="Clips. Enter selects, Delete removes, Alt+Up/Down moves."></div>
+        <p class="muted small hidden" id="long-hint" style="margin:8px 2px 0"></p>
       </section>
 
       <!-- goal editor -->
@@ -651,12 +655,27 @@ async function addClips(paths, restoreMap, opts = {}) {
   renderClips(); saveLast(); refreshPlan(); loadHeard();
 }
 
+// the "16:9 clips" row only changes widescreen clips: say so when every clip is already 9:16
+function syncLayoutNote() {
+  const allTall = S.clips.length > 0 && S.clips.every((c) => c.info.vertical);
+  const note = allTall
+    ? "Your clips are all 9:16 already, so this doesn't change them. It's for 16:9 clips (full-screen recordings), and so is Facecam on top."
+    : S.opts.layout === "facecam"
+      ? "Your webcam goes on top and the game below. Under the clip: drag the yellow box over your cam, and set the cam size and how much of the game shows."
+      : "";
+  $("#facecam-note").textContent = note;
+  $("#facecam-note").classList.toggle("hidden", !note);
+}
 function renderClips() {
   const box = $("#clips");
   box.innerHTML = "";
   $("#clips-empty").classList.toggle("hidden", S.clips.length > 0);
   $("#clear-clips").classList.toggle("hidden", S.clips.length === 0);
   $("#clip-count").textContent = S.clips.length ? `${S.clips.length} clip${S.clips.length > 1 ? "s" : ""}` : "";
+  const longMin = Math.round(((S.info && S.info.long_clip) || 120) / 60);
+  $("#long-hint").textContent = `Got a whole match or stream recording (over ${longMin} minutes)? Add it and use ✨ Find highlights on it to pull out the best moments.`;
+  $("#long-hint").classList.toggle("hidden", !S.clips.length || S.clips.some((c) => c.long && !c.part));
+  syncLayoutNote();
   S.clips.forEach((c, i) => {
     const row = document.createElement("div");
     const isLong = c.long && !c.part;
@@ -1023,8 +1042,7 @@ function syncOptions() {
   const n = S.clips.length || "", pl = S.clips.length === 1 ? "" : "s";
   S.renderLabel = montage ? "Render montage" : enhance ? `Enhance ${n} clip${pl}` : `Render ${n} Short${pl}`;
   if (!montage) { $("#plan-wrap").classList.add("hidden"); $("#plan-error").classList.add("hidden"); }
-  $("#facecam-note").classList.toggle("hidden", S.opts.layout !== "facecam");
-  $("#facecam-note").textContent = "Your webcam goes on top and the game below. Under the clip: drag the yellow box over your cam, and set the cam size and how much of the game shows.";
+  syncLayoutNote();
   syncFlags(); syncRegions();
   updateRenderButton();
 }
@@ -1145,9 +1163,13 @@ async function redetect(text) {
   $("#clips-loading").classList.add("hidden");
   renderClips(); updateGoalUI(); saveLast(); refreshPlan();
 }
-$("#find-btn").addEventListener("click", () => {
-  const open = $("#find-opts").classList.toggle("hidden") === false;
-  $("#find-btn").setAttribute("aria-expanded", String(open));
+[["#find-btn", "#find-opts"], ["#watch-btn", "#watch-opts"]].forEach(([btn, panel], _, all) => {
+  $(btn).addEventListener("click", () => {
+    const open = $(panel).classList.contains("hidden");
+    all.forEach(([b, p]) => { $(p).classList.add("hidden"); $(b).setAttribute("aria-expanded", "false"); });
+    $(panel).classList.toggle("hidden", !open);
+    $(btn).setAttribute("aria-expanded", String(open));
+  });
 });
 function modelButton(box, why) {
   const f = S.info && S.info.features.captions;
@@ -1160,17 +1182,22 @@ function modelButton(box, why) {
 }
 function syncFind() {
   const g = gameOf();
+  const noFeed = g.multi === false;   // one big moment per clip (Rocket League): no kill feed to watch
   $("#det-feed").checked = !!S.opts.detect_feed;
+  $("#det-feed").disabled = noFeed && !S.opts.detect_feed;
   $("#det-voice").checked = !!S.opts.detect_voice;
   $("#det-feed-note").textContent = S.opts.detect_feed
     ? "New kills are looked for in the pink box on the clip. Drag it (or its corner) if your kill feed is somewhere else."
+    : noFeed ? `${g.label} has no kill feed, so this is off. Pick a shooter under Game to use it.`
     : g.feed ? `For shooters. In ${g.label} it watches the top right of the screen.` : "For shooters. You show it where your kill feed is.";
   if (S.opts.detect_voice) modelButton($("#det-voice-note"), "Listening to the voice chat"); else $("#det-voice-note").classList.add("hidden");
   $("#watch-on").checked = !!(S.prefs && S.prefs.watch_on);
   $("#watch-folder").textContent = S.watchFolder || "No folder chosen";
   $("#watch-folder").title = S.watchFolder || "";
-  const on = S.opts.detect_feed || S.opts.detect_voice || (S.prefs && S.prefs.watch_on);
-  $("#find-btn").textContent = "⚙ Options" + (on ? " •" : "");
+  $("#find-btn").textContent = "⚙ Detection" + (S.opts.detect_feed || S.opts.detect_voice ? " •" : "");
+  const watching = !!(S.prefs && S.prefs.watch_on && S.watchFolder);
+  $("#watch-btn").textContent = watching ? `📂 Watching ${S.watchFolder.split(/[\\/]/).filter(Boolean).pop()}` : "📂 Watch folder";
+  $("#watch-btn").title = watching ? `New clips saved in ${S.watchFolder} are added by themselves` : "Add new clips by themselves as they're saved to a folder";
 }
 $("#det-feed").addEventListener("change", (e) => {
   checkpoint(); S.opts.detect_feed = e.target.checked; syncFind(); syncRegions(); saveLast();

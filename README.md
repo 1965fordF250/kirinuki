@@ -55,8 +55,9 @@ down and click **Open Anyway** next to the Kirinuki message.
    Settings); nothing is uploaded. The first time, a short tour shows you around, and
    **Try it with sample clips** loads three made-up clips and a song to play with.
 2. Pick your **game**, then **Add clips…**, or drop video files anywhere on the window. Drag
-   (or Alt+↑/↓) to reorder. **⚙ Options** next to the game turns on the kill feed, voice chat
-   and a watched folder. A recording longer than two minutes gets a **Find highlights** button.
+   (or Alt+↑/↓) to reorder. **⚙ Detection** next to the game turns on the kill feed and voice chat;
+   **📂 Watch folder** adds new clips by themselves as they're saved. A recording longer than two
+   minutes gets a **Find highlights** button.
 3. Click each clip and check the big-moment marker. If it's off, scrub to the moment and press
    **Set goal here** (or **Set play here**) or **G**. **M** marks another moment in the same clip.
    **I** and **O** trim the clip's start and end. Clips with a ⚠ are the ones the app was least
