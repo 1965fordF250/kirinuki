@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+Made for more games, and for clips with more than one big moment.
+
+**More games**
+- **Game packs** for Rocket League, Counter-Strike 2, Valorant, Call of Duty, Apex Legends,
+  Deadlock, Fortnite and "Another game". Each one tunes how moments are found, the text chips
+  ("ACE", "1v5 CLUTCH", "VICTORY ROYALE") and the look. Two new looks: **Tactical** and **Gritty**.
+- **Several moments per clip:** found for you in shooters, or marked with **M**. In a montage each
+  moment gets its own cut on the beat.
+- **Kill feed watching** (beta): new kill-feed rows count as moments. Drag the box if your feed
+  is somewhere else.
+- **Voice chat listening:** "let's go", "no way" and friends mark a moment.
+- **Find highlights** in long recordings: the best moments become their own clips.
+- **Watch a folder:** clips saved by OBS, ShadowPlay, Medal or Steam show up on their own.
+
+**Layout and effects** (each can be turned on and off)
+- **Facecam on top:** draw a box around your webcam once; it goes on top, the game below.
+- **Punch-in** on each moment, a **speed ramp** into slow-mo, an **impact sound**, and
+  **bleeped swearing** (on your computer, with the captions' speech model).
+- Zoom, flash and shake on the moment can now be turned off.
+
+**Tidier**
+- The Style card is split into **Look & format**, **Text** and **Effects & sound**.
+- **Templates:** save the game, look, format, text, effects (and song) and use them again in one click.
+
 ## [0.2.0]
 
 A big quality-of-life update.

@@ -99,6 +99,19 @@ def run(report_path=None):
               and abs(info3["duration"] - wide["info"]["duration"]) < 0.1,
               f"{info3['width']}x{info3['height']}, {info3['duration']:.2f}s")
 
+        # several moments in a clip, facecam on top, punch-in, speed ramp and the impact sound
+        multi = dict(wide, extra=[min(wide["info"]["duration"] - 0.3, wide["goal"] + 2.0)], slow=True)
+        out6 = os.path.join(work, "moments.mp4")
+        _, plan6 = engine.render_montage([clips[0], multi], song, an,
+                                         {"quality": "draft", "beats_per_clip": 4, "layout": "facecam",
+                                          "facecam": [0.02, 0.03, 0.25, 0.3], "style": "tactical",
+                                          "punch_in": True, "speed_ramp": True, "impact_sound": True},
+                                         out6, lambda x: None, no_cancel)
+        info6 = engine.probe(out6)
+        check("montage with two moments in one clip, facecam and effects",
+              len(plan6["slots"]) == 3 and abs(info6["duration"] - plan6["total"]) < 0.15 and info6["has_audio"],
+              f"{len(plan6['slots'])} cuts, {info6['duration']:.2f}s")
+
         # text overlays, trims and the newer looks (all features of 0.2)
         from . import captions, demo
         if system.has_filter("ass") or system.FROZEN:  # a source run may use an FFmpeg without libass

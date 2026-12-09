@@ -168,8 +168,30 @@ button.chip { border: 0; cursor: pointer; }
 .timeline .fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(74,168,255,.14); pointer-events: none; }
 .timeline .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent-2); pointer-events: none; }
 .timeline .goal { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
+.timeline .extra { position: absolute; top: 7px; bottom: 7px; width: 0; pointer-events: none; }
+.timeline .extra::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; border-radius: 2px; background: var(--accent-2); }
+.moments { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 4px; }
+.moments .chip button { border: 0; background: transparent; padding: 0 0 0 2px; color: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+.region { position: absolute; border: 2px solid #ffd24a; background: rgba(255,210,74,.14); cursor: move; touch-action: none; z-index: 2; }
+.region > span { position: absolute; left: 0; top: 0; font-size: 10.5px; font-weight: 800; background: #ffd24a; color: #1a1200;
+  padding: 1px 6px; border-radius: 0 0 5px 0; white-space: nowrap; pointer-events: none; }
+.region > i { position: absolute; right: -8px; bottom: -8px; width: 15px; height: 15px; border-radius: 4px; background: #ffd24a; cursor: nwse-resize; }
+.region.feed { border-color: #ff6b8a; background: rgba(255,107,138,.14); }
+.region.feed > span, .region.feed > i { background: #ff6b8a; color: #fff; }
+.gamebar { display: flex; gap: 8px; align-items: center; margin: -2px 0 10px; }
+.gamebar select { width: auto; flex: 1; max-width: 230px; padding: 6px 10px; }
+.panel { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: var(--raise); display: grid; gap: 8px; }
+.panel hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+.panel .sub { margin: -2px 0 0 26px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: -4px 0 6px; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted);
+  padding: 7px 10px 8px; font-size: 13px; font-weight: 700; }
+.tabs button:hover { color: var(--text); background: transparent; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.checks { display: grid; gap: 7px; }
+.clip.long { background: linear-gradient(90deg, var(--chip-on), transparent 70%); }
 .timeline .goal::before { content: ""; position: absolute; left: -1.5px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-.timeline .goal::after { content: "GOAL"; position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 850; color: var(--accent); letter-spacing: .04em; }
+.timeline .goal::after { content: attr(data-label); position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 850; color: var(--accent); letter-spacing: .04em; }
 .timeline .cut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 5px, rgba(0,0,0,.25) 5px 10px); pointer-events: none; }
 .timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; pointer-events: none; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -300,6 +322,21 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
           <span class="right"><span class="muted small" id="clip-count"></span>
             <button id="clear-clips" class="ghost small hidden">Clear</button>
             <button id="add-clips">Add clips…</button></span></h2>
+        <div class="gamebar">
+          <label class="small" for="game" style="font-weight:650">Game</label>
+          <select id="game"></select>
+          <button class="sm ghost" id="find-btn" aria-expanded="false" aria-controls="find-opts" title="How the big moments are found, and a folder to watch">⚙ Options</button>
+        </div>
+        <div id="find-opts" class="panel hidden">
+          <label class="switch"><input type="checkbox" id="det-feed"> Watch the kill feed for kills <span class="muted small">(beta)</span></label>
+          <div class="sub small muted" id="det-feed-note"></div>
+          <label class="switch"><input type="checkbox" id="det-voice"> Listen to the voice chat for hype <span class="muted small">(“let's go”, “no way”)</span></label>
+          <div class="sub small muted hidden" id="det-voice-note"></div>
+          <hr>
+          <label class="switch"><input type="checkbox" id="watch-on"> Add new clips from a folder as they're saved</label>
+          <div class="sub row small"><span class="muted" id="watch-folder" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px">No folder chosen</span><button class="sm" id="watch-pick">Choose folder…</button></div>
+          <div class="sub small muted">Your OBS, ShadowPlay, Medal or Steam replay folder works well.</div>
+        </div>
         <div id="clips-empty" class="empty"><b>Add your clips</b><br>
           <span class="small">Click <b>Add clips…</b> or drop video files anywhere on this window. Streamlabs, Twitch or YouTube clips, 9:16 or 16:9.</span>
           <div style="margin-top:12px"><button id="try-demo">▶ Try it with sample clips</button></div></div>
@@ -311,39 +348,43 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
       <section class="card" id="editor-card" aria-labelledby="h-editor">
         <h2 class="card-title" id="h-editor"><span class="badge">2</span> Edit the clip
           <span class="right muted small" id="editor-name"></span></h2>
-        <div id="editor-empty" class="empty small">Select a clip to mark its goal (or save, or big play), trim it and add text.
+        <div id="editor-empty" class="empty small">Select a clip to check its big moment (a goal, a kill, a clutch), trim it and add text.
           Every edit is built around that moment.</div>
         <div id="editor" class="editor hidden">
-          <div class="player" id="player"><video id="video" playsinline preload="auto"></video></div>
+          <div><div class="player" id="player"><video id="video" playsinline preload="auto"></video>
+            <div class="region hidden" id="cam-region" data-key="facecam"><span>Webcam</span><i></i></div>
+            <div class="region feed hidden" id="feed-region" data-key="feed_region"><span>Kill feed</span><i></i></div></div>
+            <div class="muted small hidden" id="region-hint" style="margin-top:8px;max-width:270px"></div></div>
           <div>
             <div class="row" style="justify-content:space-between">
-              <div><div class="muted small">Goal at</div><div class="big-time" id="goal-time">0.00s</div></div>
+              <div><div class="muted small"><span data-word="Goal"></span> at</div><div class="big-time" id="goal-time">0.00s</div></div>
               <div style="text-align:center"><div class="muted small">Using</div><div class="big-time" id="trim-time" style="font-size:16px;margin-top:5px">all</div></div>
               <div style="text-align:right"><div class="muted small">Playhead</div><div class="big-time" id="play-time">0.00s</div></div>
             </div>
             <div class="timeline" id="timeline" tabindex="0" role="slider" aria-label="Clip timeline. Left and right move one frame, Shift moves half a second."
                  aria-valuemin="0"><canvas id="tl-canvas"></canvas><div class="cut" id="tl-cut-a"></div><div class="cut" id="tl-cut-b"></div><div class="fill" id="tl-fill"></div>
-              <div class="goal" id="tl-goal"></div><div class="head" id="tl-head"></div></div>
+              <div id="tl-extras"></div><div class="goal" id="tl-goal" data-label="GOAL"></div><div class="head" id="tl-head"></div></div>
             <div class="row" style="margin-bottom:8px">
               <button id="play">▶ Play</button>
               <button id="nudge-back" title="Back one frame (←)" aria-label="Back one frame">◀</button>
               <button id="set-goal" class="primary" style="padding:8px 16px;font-size:14px">Set goal here</button>
               <button id="nudge-fwd" title="Forward one frame (→)" aria-label="Forward one frame">▶</button>
-              <button id="to-goal" class="ghost">Watch the goal</button>
+              <button id="to-goal" class="ghost">Watch it</button>
             </div>
             <div class="muted small" id="goal-source"></div>
+            <div class="moments" id="moments"><button class="sm" id="add-moment" title="Another big moment in this clip (M)">＋ Another moment here</button></div>
             <div class="subhead">Trim</div>
             <div class="row">
               <button class="sm" id="trim-in" title="Start the clip here (I)">⇤ Start here</button>
               <button class="sm" id="trim-out" title="End the clip here (O)">End here ⇥</button>
               <button class="sm ghost" id="trim-reset">Use the whole clip</button>
             </div>
-            <div id="label-wrap"><div class="subhead">Goal text <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">pops up on the goal</span></div>
+            <div id="label-wrap"><div class="subhead"><span data-word="Goal"></span> text <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">pops up on the <span data-word="goal"></span></span></div>
             <input type="text" id="label" maxlength="40" placeholder="e.g. 1v3 CLUTCH (optional)" aria-label="Goal text">
             <div class="row" style="margin-top:6px" id="label-chips"></div></div>
             <div id="heard-wrap" class="hidden"><div class="subhead">Captions heard</div><div class="heard" id="heard"></div></div>
             <p class="muted small" style="margin:10px 0 0">Keys: <span class="kbd">Space</span> play, <span class="kbd">←</span><span class="kbd">→</span> one frame,
-              <span class="kbd">G</span> set goal, <span class="kbd">I</span>/<span class="kbd">O</span> trim, <span class="kbd">↑</span><span class="kbd">↓</span> previous/next clip, <span class="kbd">?</span> all shortcuts.</p>
+              <span class="kbd">G</span> set the <span data-word="goal"></span>, <span class="kbd">M</span> another moment, <span class="kbd">I</span>/<span class="kbd">O</span> trim, <span class="kbd">↑</span><span class="kbd">↓</span> previous/next clip, <span class="kbd">?</span> all shortcuts.</p>
           </div>
         </div>
       </section>
@@ -374,7 +415,15 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
 
       <!-- options -->
       <section class="card" id="card-style" aria-labelledby="h-style">
-        <h2 class="card-title" id="h-style"><span class="badge">4</span> Style</h2>
+        <h2 class="card-title" id="h-style"><span class="badge">4</span> Style
+          <span class="right"><div class="menu"><button class="sm" id="tpl-btn" aria-haspopup="menu" aria-expanded="false" title="Save these settings, or use saved ones">Templates ▾</button>
+            <div class="menu-list hidden" id="tpl-menu" role="menu"></div></div></span></h2>
+        <div class="tabs" role="tablist" aria-label="Style settings">
+          <button role="tab" id="tab-look" aria-controls="panel-look" aria-selected="true" data-tab="look">Look &amp; format</button>
+          <button role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" data-tab="text" tabindex="-1">Text</button>
+          <button role="tab" id="tab-fx" aria-controls="panel-fx" aria-selected="false" data-tab="fx" tabindex="-1">Effects &amp; sound</button>
+        </div>
+        <div role="tabpanel" id="panel-look" aria-labelledby="tab-look" data-panel="look">
         <div class="opt"><span class="l">Make</span>
           <div><div class="segmented" data-opt="mode" role="group" aria-label="What to make"><button data-v="montage">Montage</button><button data-v="singles">One Short per clip</button><button data-v="enhance">Enhance only</button></div>
           <p class="muted small" id="enhance-note" style="margin:6px 0 0">Keeps each clip as it is (no cuts, zooms or music) and just makes it look better: cleans up compression noise, applies the Look's colour grade and sharpening, and outputs 1080×1920 at 60 fps with levelled audio.</p></div></div>
@@ -385,16 +434,14 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
           <div><div class="segmented" data-opt="platform" role="group" aria-label="Where you'll post"><button data-v="all">All three</button><button data-v="shorts">YouTube</button><button data-v="tiktok">TikTok</button><button data-v="reels">Reels</button></div>
             <p class="muted small" style="margin:6px 0 0">Text is kept clear of that app's buttons and captions.</p></div></div>
         <div class="opt"><span class="l">16:9 clips</span>
-          <div class="segmented" data-opt="layout" role="group" aria-label="16:9 clips"><button data-v="zoom">Zoom to fill</button><button data-v="fit">Fit + blur</button></div></div>
+          <div><div class="segmented" data-opt="layout" role="group" aria-label="16:9 clips"><button data-v="zoom">Zoom to fill</button><button data-v="fit">Fit + blur</button><button data-v="facecam">Facecam on top</button></div>
+            <p class="muted small hidden" id="facecam-note" style="margin:6px 0 0"></p></div></div>
         <div class="opt" data-montage><span class="l">Cut every</span>
           <div class="segmented" data-opt="beats_per_clip" role="group" aria-label="Cut every"><button data-v="4">4 beats</button><button data-v="8">8 beats</button><button data-v="16">16 beats</button></div></div>
-        <div class="opt" data-fx><label class="l" for="vol-clip">Game + mic</label>
-          <div class="slider"><input type="range" id="vol-clip" min="0" max="150" step="5" data-vol="clip_volume"><output></output></div></div>
-        <div class="opt" data-fx><label class="l" for="vol-music">Music</label>
-          <div class="slider"><input type="range" id="vol-music" min="0" max="150" step="5" data-vol="music_volume"><output></output></div></div>
         <div class="opt"><span class="l">Quality</span>
           <div class="segmented" data-opt="quality" role="group" aria-label="Quality"><button data-v="high">Final</button><button data-v="draft">Quick draft</button></div></div>
-        <div class="subhead" style="margin-top:14px">Text</div>
+        </div>
+        <div role="tabpanel" id="panel-text" aria-labelledby="tab-text" data-panel="text" class="hidden">
         <div id="no-text" class="small hidden" style="color:var(--warn)">This copy of FFmpeg can't draw text, so titles, captions and your channel name are off. Reinstall Kirinuki to get them.</div>
         <div id="text-opts">
           <div class="opt"><label class="l" for="title">Title card</label><input type="text" id="title" maxlength="60" placeholder="Shown for the first 2 seconds (optional)"></div>
@@ -407,6 +454,22 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
             <div class="row"><button class="sm" id="wm-pick">Choose image…</button><span class="muted small" id="wm-name"></span><button class="sm ghost hidden" id="wm-clear" aria-label="Remove logo">✕</button></div></div>
           <div class="opt"><span class="l">Name/logo at</span>
             <div class="segmented" data-opt="watermark_pos" role="group" aria-label="Where the name and logo go"><button data-v="top-left">Top left</button><button data-v="top-right">Top right</button><button data-v="bottom-left">Bottom left</button></div></div>
+        </div>
+        </div>
+        <div role="tabpanel" id="panel-fx" aria-labelledby="tab-fx" data-panel="fx" class="hidden">
+        <div class="opt" data-fx><span class="l">On each moment</span>
+          <div class="checks"><label class="switch"><input type="checkbox" data-flag="moment_fx"> Zoom, flash and shake</label>
+            <label class="switch"><input type="checkbox" data-flag="punch_in"> Punch-in: zoom in close and hold on the play</label>
+            <label class="switch"><input type="checkbox" data-flag="impact_sound"> Impact sound (a bass hit)</label></div></div>
+        <div class="opt" data-montage><span class="l">Slow-mo clips</span>
+          <label class="switch"><input type="checkbox" data-flag="speed_ramp"> Speed ramp: fast-forward into the slow-mo</label></div>
+        <div class="opt"><span class="l">Swearing</span>
+          <div><label class="switch"><input type="checkbox" data-flag="bleep"> Bleep swear words in the audio</label>
+            <div id="bleep-note" class="small hidden" style="margin-top:6px"></div></div></div>
+        <div class="opt" data-fx><label class="l" for="vol-clip">Game + mic</label>
+          <div class="slider"><input type="range" id="vol-clip" min="0" max="150" step="5" data-vol="clip_volume"><output></output></div></div>
+        <div class="opt" data-fx><label class="l" for="vol-music">Music</label>
+          <div class="slider"><input type="range" id="vol-music" min="0" max="150" step="5" data-vol="music_volume"><output></output></div></div>
         </div>
       </section>
 
@@ -455,6 +518,7 @@ const MOD = IS_MAC ? "⌘" : "Ctrl+";
 const PALETTE = ["#ff7a1a", "#3b8cff", "#e8458b", "#29b27a", "#9b5cff", "#f2b705", "#16b6c9", "#ff5a4f"];
 const GPU_NAMES = { videotoolbox: "Apple VideoToolbox", nvenc: "NVIDIA NVENC", qsv: "Intel Quick Sync", amf: "AMD AMF" };
 const LABELS = ["GOAL!", "1v3 CLUTCH", "WHAT A SAVE", "CALCULATED", "OVERTIME", "NO WAY", "FLIP RESET", "CEILING SHOT"];
+const FX_FLAGS = ["moment_fx", "punch_in", "impact_sound", "speed_ramp", "bleep"];
 
 async function api(path, body) {
   const r = await fetch("/api/" + path, { method: "POST", headers: { "X-Token": TOKEN, "Content-Type": "application/json" },
@@ -472,7 +536,9 @@ function toast(msg, ms = 3400) {
 // ------------------------------------------------------------------ state
 const DEFAULT_OPTS = { mode: "montage", style: "rocket-league", layout: "zoom", beats_per_clip: 8,
   clip_volume: 0.5, music_volume: 1.0, quality: "high", platform: "all", title: "", captions: false,
-  caption_clean: true, watermark_text: "", watermark_image: null, watermark_pos: "top-left" };
+  caption_clean: true, watermark_text: "", watermark_image: null, watermark_pos: "top-left",
+  game: "rocket-league", moment_fx: true, punch_in: false, impact_sound: false, speed_ramp: false, bleep: false,
+  facecam: null, detect_feed: false, detect_voice: false, feed_region: null };
 const S = {
   clips: [],            // {id, name, path, info, goal, confidence, goal_source, thumb, video, slow, trim_in, trim_out, label}
   sel: null, song: null, drop: null,
@@ -485,8 +551,8 @@ const songCache = {};   // id -> song
 
 // ------------------------------------------------------------------ persistence + undo
 function snapshot() {
-  return { clips: S.clips.map((c) => ({ path: c.path, goal: c.goal, slow: !!c.slow, trim_in: c.trim_in || 0,
-      trim_out: c.trim_out || 0, label: c.label || "" })),
+  return { clips: S.clips.map((c) => ({ path: c.path, part: c.part || null, goal: c.goal, extra: c.extra || [], slow: !!c.slow,
+      trim_in: c.trim_in || 0, trim_out: c.trim_out || 0, label: c.label || "" })),
     song: S.song ? S.song.path : null, drop: S.drop, opts: { ...S.opts }, out: S.out, name: S.name };
 }
 let saveTimer;
@@ -497,7 +563,7 @@ function saveLast() {
 const undoStack = [], redoStack = [];
 let lastCheckpoint = 0, lastKey = "";
 function state() {
-  return JSON.stringify({ clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, goal_source: c.goal_source, slow: !!c.slow,
+  return JSON.stringify({ clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, extra: c.extra || [], goal_source: c.goal_source, slow: !!c.slow,
       trim_in: c.trim_in || 0, trim_out: c.trim_out || 0, label: c.label || "" })),
     sel: S.sel, song: S.song ? S.song.id : null, drop: S.drop, opts: S.opts, name: S.name, out: S.out });
 }
@@ -515,7 +581,7 @@ function restore(json) {
   S.sel = st.sel && S.clips.some((c) => c.id === st.sel) ? st.sel : (S.clips[0] && S.clips[0].id) || null;
   S.song = st.song ? songCache[st.song] : null; S.drop = st.drop;
   S.opts = st.opts; S.name = st.name; S.out = st.out;
-  refreshAll();
+  refreshAll(); syncGame();
 }
 function undo() { if (!undoStack.length) return; redoStack.push(state()); restore(undoStack.pop()); syncUndo(); markDirty(); toast("Undone"); }
 function redo() { if (!redoStack.length) return; undoStack.push(state()); restore(redoStack.pop()); syncUndo(); markDirty(); toast("Redone"); }
@@ -534,23 +600,32 @@ function refreshAll() {
 }
 
 // ------------------------------------------------------------------ clips
+function clipKey(c) { return c.path + "|" + (c.part ? Number(c.part[0]).toFixed(2) : ""); }
+function detectBody() {
+  return { game: S.opts.game, feed: !!S.opts.detect_feed, feed_region: S.opts.feed_region, voice: !!S.opts.detect_voice && voiceReady() };
+}
+// saved clips (projects, the last session) -> what /api/clips takes: a path, or a highlight of a long recording
+function clipItems(saved) { return saved.map((c) => (c.part ? { path: c.path, part: [c.part[0], c.part[1], c.goal, c.extra || []] } : c.path)); }
 async function addClips(paths, restoreMap, opts = {}) {
   if (!paths.length) return;
   $("#clips-loading").classList.remove("hidden");
+  $("#clips-loading-text").textContent = opts.text || `Reading clips and finding the big ${word()}…`;
   if (!opts.noCheckpoint) checkpoint();
   try {
-    const r = await api("clips", { paths });
+    const r = await api("clips", { paths, detect: detectBody() });
     const have = new Set(S.clips.map((c) => c.id));
     for (const c of r.clips) {
       clipCache[c.id] = c;
       if (have.has(c.id)) continue;
-      const saved = restoreMap && restoreMap[c.path];
+      const saved = restoreMap && restoreMap[clipKey(c)];
       if (saved) {
-        c.goal = saved.goal; c.slow = saved.slow; c.goal_source = "saved";
+        c.goal = saved.goal; c.slow = saved.slow; c.goal_source = "saved"; c.extra = saved.extra || [];
         c.trim_in = saved.trim_in || 0; c.trim_out = saved.trim_out || 0; c.label = saved.label || "";
-      }
+      } else if (c.part && !c.trim_in && !c.trim_out) { c.trim_in = c.part[0]; c.trim_out = c.part[1]; }
       S.clips.push(c); have.add(c.id);
     }
+    const longOnes = r.clips.filter((c) => c.long && !(restoreMap && restoreMap[clipKey(c)]));
+    if (longOnes.length && !opts.quiet) toast(`${longOnes[0].name} is a long recording. Click “Find highlights” on it to pull out the best moments.`, 7000);
     if (r.errors.length) toast(r.errors.join(" · "), 8000);
     if (!S.sel && S.clips.length) select(S.clips[0].id);
   } catch (e) { toast(e.message, 6000); }
@@ -566,7 +641,8 @@ function renderClips() {
   $("#clip-count").textContent = S.clips.length ? `${S.clips.length} clip${S.clips.length > 1 ? "s" : ""}` : "";
   S.clips.forEach((c, i) => {
     const row = document.createElement("div");
-    row.className = "clip" + (c.id === S.sel ? " sel" : "");
+    const isLong = c.long && !c.part;
+    row.className = "clip" + (c.id === S.sel ? " sel" : "") + (isLong ? " long" : "");
     row.draggable = true; row.dataset.id = c.id; row.tabIndex = 0;
     row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(c.id === S.sel));
     const low = c.goal_source === "auto" && c.confidence < 0.45;
@@ -577,9 +653,10 @@ function renderClips() {
       <div style="min-width:0"><div class="name"></div><div class="meta">${mmss(len)}${trimmed ? " (trimmed)" : ""} · ${esc(c.summary || "")}</div>
         ${c.tips && c.tips.length ? `<div class="meta" style="color:var(--warn)">${esc(c.tips.join(" · "))}</div>` : ""}</div>
       <div style="display:grid;gap:4px;justify-items:end">
-        <span class="chip goal ${low ? "warn" : ""}" title="${low ? "Not sure about this one: check it" : ""}">${low ? "⚠ " : ""}Goal ${fmt(c.goal)}</span>
-        ${c.label ? `<span class="chip" title="Goal text">“${esc(c.label)}”</span>` : ""}
-        <label class="toggle" title="Slow-mo after the goal (montage only)"><input type="checkbox" ${c.slow ? "checked" : ""}> slow-mo</label>
+        ${isLong ? `<button class="sm primary find-hl" title="Pull the best moments out of this recording">✨ Find highlights</button>`
+          : `<span class="chip goal ${low ? "warn" : ""}" title="${low ? "Not sure about this one: check it" : ""}">${low ? "⚠ " : ""}${Word()} ${fmt(c.goal)}${(c.extra || []).length ? ` <b>+${c.extra.length}</b>` : ""}</span>`}
+        ${c.label ? `<span class="chip" title="Text on the ${word()}">“${esc(c.label)}”</span>` : ""}
+        <label class="toggle" title="Slow-mo after the ${word()} (montage only)"><input type="checkbox" ${c.slow ? "checked" : ""}> slow-mo</label>
       </div>
       <button class="ghost icon" title="Remove (Delete)" aria-label="Remove ${esc(c.name)}">✕</button>`;
     row.querySelector(".name").textContent = c.name;
@@ -591,7 +668,8 @@ function renderClips() {
       else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); e.stopPropagation(); moveClip(i, i + (e.key === "ArrowUp" ? -1 : 1)); }
     });
     row.querySelector("input").addEventListener("change", (e) => { checkpoint(); c.slow = e.target.checked; saveLast(); refreshPlan(); });
-    row.querySelector("button").addEventListener("click", () => removeClip(c.id));
+    row.querySelector("button.icon").addEventListener("click", () => removeClip(c.id));
+    const hl = row.querySelector(".find-hl"); if (hl) hl.addEventListener("click", () => highlightsDialog(c));
     row.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/x-kirinuki-clip", c.id); e.dataTransfer.effectAllowed = "move"; });
     row.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("text/x-kirinuki-clip")) { e.preventDefault(); row.classList.add("drag-over"); } });
     row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
@@ -631,7 +709,7 @@ function select(id) {
   $("#player").classList.toggle("wide", !c.info.vertical);
   video.src = media(c.video);
   video.addEventListener("loadedmetadata", () => { video.currentTime = Math.max(0, c.goal - 1.5); }, { once: true });
-  drawTimeline(); loadHeard();
+  drawTimeline(); loadHeard(); syncRegions();
 }
 function showEditor() {
   const c = cur();
@@ -648,13 +726,23 @@ function updateGoalUI() {
   const d = c.info.duration, [a, b] = trimOf(c);
   $("#goal-time").textContent = fmt(c.goal);
   $("#tl-goal").style.left = (100 * c.goal / d) + "%";
+  $("#tl-extras").innerHTML = (c.extra || []).map((t) => `<div class="extra" style="left:${100 * t / d}%"></div>`).join("");
+  $$("#moments .chip").forEach((x) => x.remove());
+  (c.extra || []).forEach((t) => {
+    const ch = document.createElement("span"); ch.className = "chip";
+    ch.innerHTML = `<a href="#" title="Go there">${fmt(t)}</a><button type="button" aria-label="Remove the moment at ${fmt(t)}" title="Remove">✕</button>`;
+    ch.querySelector("a").addEventListener("click", (e) => { e.preventDefault(); video.pause(); video.currentTime = Math.max(0, t - 1); });
+    ch.querySelector("button").addEventListener("click", () => removeMoment(t));
+    $("#moments").insertBefore(ch, $("#add-moment"));
+  });
   $("#tl-cut-a").style.cssText = `left:0;width:${100 * a / d}%`;
   $("#tl-cut-b").style.cssText = `left:${100 * b / d}%;right:0`;
   const whole = a < 0.01 && b > d - 0.01;
   $("#trim-time").textContent = whole ? `all ${mmss(d)}` : `${fmt(a)}–${fmt(b)}`;
   $("#trim-reset").classList.toggle("hidden", whole);
-  const src = { auto: `Found automatically (${Math.round(c.confidence * 100)}% sure).`,
-    saved: "Your saved time.", manual: "Set by you." }[c.goal_source] || "";
+  const more = (c.extra || []).length ? ` Plus ${c.extra.length} more moment${c.extra.length > 1 ? "s" : ""}: each gets its own cut in a montage.` : "";
+  const src = ({ auto: `Found automatically (${Math.round(c.confidence * 100)}% sure).`,
+    saved: "Your saved time.", manual: "Set by you.", long: "A long recording: use “Find highlights” on it in the list." }[c.goal_source] || "") + more;
   $("#goal-source").textContent = src + (c.goal_source === "auto" && c.confidence < 0.45 ? " Worth a quick check." : "");
   $("#timeline").setAttribute("aria-valuemax", d.toFixed(2));
 }
@@ -698,27 +786,46 @@ function setGoal(t) {
   const c = cur(); if (!c) return;
   const [a, b] = trimOf(c);
   t = Math.round(Math.max(0, Math.min(c.info.duration, t)) * 100) / 100;
-  if (t < a || t > b) { toast("The goal has to be inside the trimmed part. Change the trim first."); return; }
+  if (t < a || t > b) { toast(`The ${word()} has to be inside the trimmed part. Change the trim first.`); return; }
   checkpoint("goal-" + c.id);
   c.goal = t; c.goal_source = "manual";
   updateGoalUI(); renderClips(); saveLast(); refreshPlan();
   api("goals", { clips: [{ id: c.id, goal: c.goal }] }).catch(() => {});
-  toast(`Goal set at ${fmt(t)}`);
+  c.extra = (c.extra || []).filter((x) => Math.abs(x - t) > 0.05);
+  toast(`${Word()} set at ${fmt(t)}`);
 }
 function setTrim(which) {
   const c = cur(); if (!c) return;
   const t = Math.round(video.currentTime * 100) / 100, [a, b] = trimOf(c);
   if (which === "in") {
-    if (t >= c.goal) { toast("Start the clip before the goal (the goal is at " + fmt(c.goal) + ")."); return; }
+    if (t >= c.goal) { toast(`Start the clip before the ${word()} (it's at ${fmt(c.goal)}).`); return; }
     if (b - t < 0.5) { toast("That would leave less than half a second."); return; }
     checkpoint(); c.trim_in = t;
   } else {
-    if (t <= c.goal) { toast("End the clip after the goal (the goal is at " + fmt(c.goal) + ")."); return; }
+    if (t <= c.goal) { toast(`End the clip after the ${word()} (it's at ${fmt(c.goal)}).`); return; }
     if (t - a < 0.5) { toast("That would leave less than half a second."); return; }
     checkpoint(); c.trim_out = t >= c.info.duration - 0.01 ? 0 : t;
   }
   updateGoalUI(); renderClips(); saveLast(); refreshPlan();
 }
+function addMoment(t) {
+  const c = cur(); if (!c) return;
+  const [a, b] = trimOf(c);
+  t = Math.round(Math.max(0, Math.min(c.info.duration, t)) * 100) / 100;
+  if (t < a || t > b) { toast("Moments have to be inside the trimmed part."); return; }
+  if ([c.goal, ...(c.extra || [])].some((x) => Math.abs(x - t) < 0.4)) { toast("There's already a moment there."); return; }
+  if ((c.extra || []).length >= 8) { toast("That's plenty of moments for one clip."); return; }
+  checkpoint();
+  c.extra = [...(c.extra || []), t].sort((x, y) => x - y);
+  updateGoalUI(); renderClips(); saveLast(); refreshPlan();
+  toast(`Moment added at ${fmt(t)}.`);
+}
+function removeMoment(t) {
+  const c = cur(); if (!c) return;
+  checkpoint(); c.extra = (c.extra || []).filter((x) => x !== t);
+  updateGoalUI(); renderClips(); saveLast(); refreshPlan();
+}
+$("#add-moment").addEventListener("click", () => addMoment(video.currentTime));
 $("#set-goal").addEventListener("click", () => setGoal(video.currentTime));
 $("#trim-in").addEventListener("click", () => setTrim("in"));
 $("#trim-out").addEventListener("click", () => setTrim("out"));
@@ -729,11 +836,15 @@ $("#nudge-fwd").addEventListener("click", () => { video.pause(); video.currentTi
 $("#to-goal").addEventListener("click", () => { const c = cur(); if (!c) return; video.currentTime = Math.max(0, c.goal - 2); video.play(); });
 $("#label").addEventListener("input", (e) => { const c = cur(); if (!c) return; checkpoint("label-" + c.id); c.label = e.target.value; renderClipsSoon(); saveLast(); });
 let rcTimer; function renderClipsSoon() { clearTimeout(rcTimer); rcTimer = setTimeout(renderClips, 300); }
-LABELS.forEach((t) => {
-  const b = document.createElement("button"); b.className = "chip"; b.textContent = t; b.type = "button";
-  b.addEventListener("click", () => { const c = cur(); if (!c) return; checkpoint(); c.label = t; $("#label").value = t; renderClips(); saveLast(); });
-  $("#label-chips").appendChild(b);
-});
+function renderLabelChips() {
+  $("#label-chips").innerHTML = "";
+  (gameOf().labels || LABELS).forEach((t) => {
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = t; b.type = "button";
+    b.addEventListener("click", () => { const c = cur(); if (!c) return; checkpoint(); c.label = t; $("#label").value = t; renderClips(); saveLast(); });
+    $("#label-chips").appendChild(b);
+  });
+}
+renderLabelChips();
 
 async function loadHeard() {
   const c = cur();
@@ -773,6 +884,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft") { e.preventDefault(); video.pause(); video.currentTime = Math.max(0, video.currentTime - (e.shiftKey ? 0.5 : FRAME)); }
   else if (e.key === "ArrowRight") { e.preventDefault(); video.pause(); video.currentTime += e.shiftKey ? 0.5 : FRAME; }
   else if (e.key === "g" || e.key === "G") setGoal(video.currentTime);
+  else if (e.key === "m" || e.key === "M") addMoment(video.currentTime);
   else if (e.key === "i" || e.key === "I") setTrim("in");
   else if (e.key === "o" || e.key === "O") setTrim("out");
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -893,6 +1005,9 @@ function syncOptions() {
   const n = S.clips.length || "", pl = S.clips.length === 1 ? "" : "s";
   S.renderLabel = montage ? "Render montage" : enhance ? `Enhance ${n} clip${pl}` : `Render ${n} Short${pl}`;
   if (!montage) { $("#plan-wrap").classList.add("hidden"); $("#plan-error").classList.add("hidden"); }
+  $("#facecam-note").classList.toggle("hidden", S.opts.layout !== "facecam");
+  $("#facecam-note").textContent = "Your webcam goes on top and the game below. Drag the yellow box on a 16:9 clip to fit your cam.";
+  syncFlags(); syncRegions();
   updateRenderButton();
 }
 $$("[data-opt]").forEach((g) => g.addEventListener("click", (e) => {
@@ -900,6 +1015,12 @@ $$("[data-opt]").forEach((g) => g.addEventListener("click", (e) => {
   const k = g.dataset.opt;
   checkpoint();
   S.opts[k] = k === "beats_per_clip" ? Number(b.dataset.v) : b.dataset.v;
+  if (k === "layout" && b.dataset.v === "facecam") {
+    if (!S.opts.facecam) S.opts.facecam = FACECAM_DEFAULT.slice();
+    const wide = S.clips.find((c) => !c.info.vertical);
+    if (wide && cur() && cur().info.vertical) select(wide.id);
+    toast(wide ? "Drag the yellow box on the clip over your webcam." : "Facecam works on 16:9 clips (your 9:16 clips stay as they are).", 5000);
+  }
   syncOptions(); saveLast(); refreshPlan();
   if (k === "mode") renderClips();
 }));
@@ -952,12 +1073,293 @@ async function pollCaptions() {
   try { S.info.features.captions = await api("captions"); } catch (e) { /* ignore */ }
   syncCaptions();
   if (S.info.features.captions.downloading) capPoll = setTimeout(pollCaptions, 700);
-  else if (S.info.features.captions.ready) { toast("Speech model ready. Captions are on."); loadHeard(); updateRenderButton(); }
+  else if (S.info.features.captions.ready) {
+    toast(S.opts.captions ? "Speech model ready. Captions are on." : "Speech model ready.");
+    loadHeard(); updateRenderButton(); syncFlags(); syncFind();
+    if (S.opts.detect_voice) redetect("Listening to the voice chat…");
+  }
+}
+
+
+// ------------------------------------------------------------------ games and finding moments
+const FACECAM_DEFAULT = [0.015, 0.03, 0.26, 0.3];
+const FEED_DEFAULT = [0.68, 0.06, 0.31, 0.22];
+function gameOf() {
+  return (S.info && S.info.games && S.info.games[S.opts.game]) ||
+    { label: "Rocket League", word: "goal", labels: LABELS, look: "rocket-league", feed: null };
+}
+function word() { return gameOf().word || "goal"; }
+function Word() { const w = word(); return w[0].toUpperCase() + w.slice(1); }
+function voiceReady() { return !!(S.info && S.info.features.captions && S.info.features.captions.ready); }
+function syncGame() {
+  const sel = $("#game");
+  if (S.info && S.info.games && !sel.options.length) Object.entries(S.info.games).forEach(([k, g]) => sel.add(new Option(g.label, k)));
+  sel.value = S.opts.game;
+  $$("[data-word]").forEach((el) => { el.textContent = el.dataset.word[0] === "G" ? Word() : word(); });
+  $("#set-goal").textContent = `Set ${word()} here`;
+  $("#tl-goal").dataset.label = word().toUpperCase();
+  renderLabelChips(); syncFind();
+}
+$("#game").addEventListener("change", async (e) => {
+  checkpoint();
+  const before = S.opts.style;
+  S.opts.game = e.target.value;
+  const g = gameOf(), packLooks = Object.values(S.info.games).map((x) => x.look);
+  if (!before.startsWith("custom:") && packLooks.includes(before) && g.look && g.look !== before && S.info.styles[g.look]) {
+    S.opts.style = g.look;
+    toast(`Look switched to ${S.info.styles[g.look]} to suit ${g.label}. Change it any time under Style.`, 5000);
+  }
+  syncGame(); syncOptions(); renderClips(); updateGoalUI(); saveLast();
+  await redetect(`Finding the big moments again for ${g.label}…`);
+});
+async function redetect(text) {
+  const ids = S.clips.filter((c) => c.goal_source === "auto" && !c.long && !c.part).map((c) => c.id);
+  if (!ids.length) return;
+  $("#clips-loading").classList.remove("hidden"); $("#clips-loading-text").textContent = text;
+  try {
+    const r = await api("redetect", { ids, detect: detectBody() });
+    for (const c of S.clips) {
+      const m = r.clips[c.id];
+      if (m) Object.assign(c, { goal: m.goal, extra: m.extra, confidence: m.confidence, goal_source: "auto" });
+    }
+  } catch (e) { toast(e.message, 6000); }
+  $("#clips-loading").classList.add("hidden");
+  renderClips(); updateGoalUI(); saveLast(); refreshPlan();
+}
+$("#find-btn").addEventListener("click", () => {
+  const open = $("#find-opts").classList.toggle("hidden") === false;
+  $("#find-btn").setAttribute("aria-expanded", String(open));
+});
+function modelButton(box, why) {
+  const f = S.info && S.info.features.captions;
+  if (!f || f.ready) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  if (!f.available) { box.textContent = "This needs speech recognition, which isn't in this build."; return; }
+  if (f.downloading) { box.innerHTML = `<span class="spinner"></span> Downloading the speech model… ${Math.round(f.progress * 100)}%`; return; }
+  box.innerHTML = `${esc(why)} needs a one-time ${f.size_mb} MB download (the speech model). It stays on this computer. <button class="sm">Download</button>`;
+  box.querySelector("button").addEventListener("click", async () => { S.info.features.captions = await api("captions", { download: true }); pollCaptions(); syncFind(); syncFlags(); });
+}
+function syncFind() {
+  const g = gameOf();
+  $("#det-feed").checked = !!S.opts.detect_feed;
+  $("#det-voice").checked = !!S.opts.detect_voice;
+  $("#det-feed-note").textContent = S.opts.detect_feed
+    ? "New kills are looked for in the pink box on the clip. Drag it (or its corner) if your kill feed is somewhere else."
+    : g.feed ? `For shooters. In ${g.label} it watches the top right of the screen.` : "For shooters. You show it where your kill feed is.";
+  if (S.opts.detect_voice) modelButton($("#det-voice-note"), "Listening to the voice chat"); else $("#det-voice-note").classList.add("hidden");
+  $("#watch-on").checked = !!(S.prefs && S.prefs.watch_on);
+  $("#watch-folder").textContent = S.watchFolder || "No folder chosen";
+  $("#watch-folder").title = S.watchFolder || "";
+  const on = S.opts.detect_feed || S.opts.detect_voice || (S.prefs && S.prefs.watch_on);
+  $("#find-btn").textContent = "⚙ Options" + (on ? " •" : "");
+}
+$("#det-feed").addEventListener("change", (e) => {
+  checkpoint(); S.opts.detect_feed = e.target.checked; syncFind(); syncRegions(); saveLast();
+  if (e.target.checked) {
+    if (cur() && !$("#feed-region").classList.contains("hidden")) toast("The pink box on the clip is where kills are looked for.", 5000);
+    redetect("Watching the kill feed…");
+  }
+});
+$("#det-voice").addEventListener("change", (e) => {
+  checkpoint(); S.opts.detect_voice = e.target.checked; syncFind(); saveLast();
+  if (e.target.checked && voiceReady()) redetect("Listening to the voice chat…");
+});
+
+// webcam and kill-feed boxes, drawn over the clip in the editor
+function videoBox() {
+  const p = $("#player"), vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+  const W = p.clientWidth, H = p.clientHeight, sc = Math.min(W / vw, H / vh), w = vw * sc, h = vh * sc;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+function regionOf(key) { return key === "feed_region" ? (S.opts.feed_region || gameOf().feed || FEED_DEFAULT) : (S.opts.facecam || FACECAM_DEFAULT); }
+function syncRegions() {
+  const c = cur();
+  const cam = !!c && S.opts.layout === "facecam" && !c.info.vertical, feed = !!c && !!S.opts.detect_feed;
+  const b = videoBox();
+  [["#cam-region", cam, "facecam"], ["#feed-region", feed, "feed_region"]].forEach(([sel, on, key]) => {
+    const el = $(sel); el.classList.toggle("hidden", !on); if (!on) return;
+    const r = regionOf(key);
+    el.style.left = b.x + r[0] * b.w + "px"; el.style.top = b.y + r[1] * b.h + "px";
+    el.style.width = r[2] * b.w + "px"; el.style.height = r[3] * b.h + "px";
+  });
+  const hint = cam && feed ? "Yellow: your webcam (it's put on top). Pink: where kills are looked for. Drag to move, corner to resize."
+    : cam ? "Drag the yellow box over your webcam; it's cut out and put on top. Drag its corner to resize."
+    : feed ? "The pink box is where new kills are looked for. Drag to move, corner to resize." : "";
+  $("#region-hint").textContent = hint; $("#region-hint").classList.toggle("hidden", !hint);
+}
+video.addEventListener("loadedmetadata", syncRegions);
+window.addEventListener("resize", syncRegions);
+$$(".region").forEach((el) => {
+  let drag = null;
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const key = el.dataset.key;
+    checkpoint("region-" + key);
+    drag = { key, resize: e.target.tagName === "I", x: e.clientX, y: e.clientY, r: regionOf(key).slice(), b: videoBox() };
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.x) / drag.b.w, dy = (e.clientY - drag.y) / drag.b.h, r = drag.r.slice();
+    if (drag.resize) { r[2] = Math.max(0.06, Math.min(1 - r[0], r[2] + dx)); r[3] = Math.max(0.06, Math.min(1 - r[1], r[3] + dy)); }
+    else { r[0] = Math.max(0, Math.min(1 - r[2], r[0] + dx)); r[1] = Math.max(0, Math.min(1 - r[3], r[1] + dy)); }
+    S.opts[drag.key] = r.map((v) => Math.round(v * 1000) / 1000);
+    syncRegions();
+  });
+  el.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const key = drag.key; drag = null; saveLast();
+    if (key === "feed_region") { clearTimeout(el._t); el._t = setTimeout(() => redetect("Watching the kill feed…"), 600); }
+    else refreshPlan();
+  });
+});
+
+// watch folder
+let watchTimer;
+function startWatch() { clearTimeout(watchTimer); if (S.prefs && S.prefs.watch_on && S.watchFolder) watchTimer = setTimeout(pollWatch, 2500); }
+async function pollWatch() {
+  try {
+    const r = await api("watch");
+    if (r.new && r.new.length) {
+      await addClips(r.new, null, { text: "New clip in your folder: finding the big moment…" });
+      toast(`${r.new.length} new clip${r.new.length > 1 ? "s" : ""} added from your folder.`);
+      if (S.prefs.sound) chime(true);
+    }
+    if (r.error) $("#watch-folder").textContent = r.error;
+  } catch (e) { /* try again */ }
+  startWatch();
+}
+async function pickWatchFolder() {
+  try {
+    const r = await api("pick", { kind: "watch" });
+    if (!r.paths.length) return false;
+    await api("settings", { watch_folder: r.paths[0] });
+    S.watchFolder = r.paths[0];
+    if (!S.prefs.watch_on) await setPref("watch_on", true);
+    syncFind(); startWatch();
+    toast("Watching that folder. New clips saved there show up here.", 5000);
+    return true;
+  } catch (e) { toast(e.message); return false; }
+}
+$("#watch-pick").addEventListener("click", pickWatchFolder);
+$("#watch-on").addEventListener("change", async (e) => {
+  if (e.target.checked && !S.watchFolder) { e.target.checked = false; await pickWatchFolder(); return; }
+  await setPref("watch_on", e.target.checked); syncFind(); startWatch();
+});
+
+// long recordings -> highlight clips
+function highlightsDialog(c) {
+  let count = 8, timer = null;
+  const m = openModal(`<h2 id="mt">Find the highlights</h2>
+    <p class="small" style="margin-top:0">${esc(c.name)} is ${mmss(c.info.duration)} long. Kirinuki looks for the ${esc(gameOf().label)} moments that stand out${S.opts.detect_feed ? " (by sound and the kill feed)" : " (by sound)"} and makes each one a clip you can check, trim and use.</p>
+    <div class="opt"><span class="l">How many</span><div class="segmented" id="hl-count"><button data-v="5">5</button><button data-v="8" aria-pressed="true">8</button><button data-v="12">12</button></div></div>
+    <div id="hl-status" class="small muted" style="margin-top:10px" role="status"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost x">Cancel</button><button class="primary" id="hl-go">Find them</button></div>`,
+    { onClose: () => clearTimeout(timer) });
+  $$("#hl-count button", m.el).forEach((b) => b.addEventListener("click", () => {
+    count = Number(b.dataset.v); $$("#hl-count button", m.el).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+  $("#hl-go", m.el).addEventListener("click", async () => {
+    $("#hl-go", m.el).disabled = true;
+    const status = $("#hl-status", m.el);
+    const show = (r) => { status.innerHTML = `<span class="spinner"></span> ${esc(r.detail || "Working…")}`; };
+    try {
+      let r = await api("highlights", { id: c.id, count, detect: detectBody() });
+      while (r.state === "working") { show(r); await new Promise((ok) => { timer = setTimeout(ok, 800); }); r = await api("highlights", { id: c.id, poll: true }); }
+      if (r.state !== "done") throw new Error(r.error || "Couldn't find highlights.");
+      checkpoint();
+      const at = S.clips.indexOf(c), have = new Set(S.clips.map((x) => x.id));
+      const news = r.clips.filter((x) => !have.has(x.id)).map((x) => { clipCache[x.id] = x; return Object.assign(x, { trim_in: x.part[0], trim_out: x.part[1] }); });
+      S.clips.splice(at, 1, ...news);
+      m.close();
+      if (news[0]) select(news[0].id);
+      renderClips(); saveLast(); refreshPlan();
+      toast(`Found ${news.length} moments. They replaced the recording in your list (${MOD}Z undoes it).`, 6000);
+    } catch (e) { status.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; $("#hl-go", m.el).disabled = false; }
+  });
+}
+
+// ------------------------------------------------------------------ style tabs, effects, templates
+function showTab(t) {
+  $$(".tabs button").forEach((b) => { const on = b.dataset.tab === t; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  $$("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== t));
+}
+$$(".tabs button").forEach((b) => {
+  b.addEventListener("click", () => showTab(b.dataset.tab));
+  b.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const tabs = $$(".tabs button"), i = tabs.indexOf(b) + (e.key === "ArrowRight" ? 1 : -1);
+    const n = tabs[(i + tabs.length) % tabs.length]; showTab(n.dataset.tab); n.focus();
+  });
+});
+function syncFlags() {
+  $$("[data-flag]").forEach((cb) => { cb.checked = !!S.opts[cb.dataset.flag]; });
+  if (S.opts.bleep) modelButton($("#bleep-note"), "Bleeping swears"); else $("#bleep-note").classList.add("hidden");
+  const textOn = S.opts.title || S.opts.captions || S.opts.watermark_text || S.opts.watermark_image;
+  const fxOn = S.opts.punch_in || S.opts.impact_sound || S.opts.speed_ramp || S.opts.bleep || !S.opts.moment_fx;
+  $("#tab-text").textContent = "Text" + (textOn ? " •" : "");
+  $("#tab-fx").innerHTML = "Effects &amp; sound" + (fxOn ? " •" : "");
+}
+$$("[data-flag]").forEach((cb) => cb.addEventListener("change", () => {
+  checkpoint(); S.opts[cb.dataset.flag] = cb.checked; syncFlags(); saveLast(); updateRenderButton();
+  if (cb.dataset.flag === "speed_ramp" && cb.checked && !S.clips.some((c) => c.slow)) toast("The ramp plays into slow-mo: tick “slow-mo” on the clips you want it on.", 5000);
+}));
+
+function renderTemplates() {
+  const m = $("#tpl-menu"), t = S.templates || {};
+  m.innerHTML = `<div class="sec">${Object.keys(t).length ? "Use a template" : "No templates yet"}</div>`;
+  Object.entries(t).forEach(([id, tp]) => {
+    const b = document.createElement("button"); b.setAttribute("role", "menuitem");
+    b.innerHTML = `<span></span><span class="muted small del" title="Delete this template">✕</span>`;
+    b.firstChild.textContent = tp.name;
+    b.addEventListener("click", (e) => { closeMenus(); if (e.target.closest(".del")) deleteTemplate(id, tp.name); else applyTemplate(tp); });
+    m.appendChild(b);
+  });
+  m.insertAdjacentHTML("beforeend", `<hr><button role="menuitem" id="tpl-save">Save these settings as a template…</button>`);
+  $("#tpl-save").addEventListener("click", () => { closeMenus(); saveTemplateDialog(); });
+}
+$("#tpl-btn").addEventListener("click", (e) => { e.stopPropagation(); renderTemplates(); toggleMenu($("#tpl-btn"), $("#tpl-menu")); });
+function saveTemplateDialog() {
+  const name = `${gameOf().label} ${S.opts.mode === "montage" ? "montage" : S.opts.mode === "enhance" ? "enhance" : "Shorts"}`;
+  const m = openModal(`<h2 id="mt">Save as a template</h2>
+    <p class="muted small" style="margin-top:0">Keeps your game, look, format, text and effects, so it's all set up again in one click.</p>
+    <div class="opt"><label class="l" for="tpl-name">Name</label><input type="text" id="tpl-name" maxlength="40" autofocus></div>
+    <label class="switch small" style="margin-top:8px"><input type="checkbox" id="tpl-song" ${S.song ? "checked" : "disabled"}> Include the song${S.song ? ` (${esc(S.song.name || "")})` : " (none chosen)"}</label>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost x">Cancel</button><button class="primary" id="tpl-ok">Save template</button></div>`);
+  $("#tpl-name", m.el).value = name;
+  const save = async () => {
+    const data = { opts: { ...S.opts } };
+    if ($("#tpl-song", m.el).checked && S.song) { data.song = S.song.path; data.drop = S.drop; }
+    try {
+      const r = await api("settings", { template: { name: $("#tpl-name", m.el).value, data } });
+      S.templates = r.templates; m.close(); toast(`Saved “${r.templates[r.id].name}”. Find it under Templates.`);
+    } catch (e) { toast(e.message); }
+  };
+  $("#tpl-ok", m.el).addEventListener("click", save);
+  $("#tpl-name", m.el).addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+}
+async function applyTemplate(tp) {
+  checkpoint();
+  const d = tp.data || {}, gameBefore = S.opts.game;
+  S.opts = { ...DEFAULT_OPTS, ...(d.opts || {}) };
+  if (S.opts.style.startsWith("custom:") && !(S.looks || {})[S.opts.style.slice(7)]) S.opts.style = gameOf().look || "rocket-league";
+  if (d.song) { try { await loadSong(d.song, d.drop, { noCheckpoint: true }); } catch (e) { toast("The template's song isn't there any more."); } }
+  renderLooks(); syncGame(); refreshAll(); syncFind();
+  toast(`Template “${tp.name}” applied. ${MOD}Z undoes it.`);
+  if (S.opts.game !== gameBefore) redetect(`Finding the big moments again for ${gameOf().label}…`);
+}
+function deleteTemplate(id, name) {
+  const m = openModal(`<h2 id="mt">Delete “${esc(name)}”?</h2><p class="muted small">The template is removed. Your videos aren't touched.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost x">Keep it</button><button class="primary" id="tpl-del">Delete</button></div>`);
+  $("#tpl-del", m.el).addEventListener("click", async () => {
+    try { const r = await api("settings", { template: { delete: id } }); S.templates = r.templates; m.close(); toast(`Deleted “${name}”.`); }
+    catch (e) { toast(e.message); }
+  });
 }
 
 // ------------------------------------------------------------------ plan
 function reqBody() {
-  return { mode: S.opts.mode, clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, slow: !!c.slow, trim_in: c.trim_in || 0,
+  return { mode: S.opts.mode, clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, extra: c.extra || [], slow: !!c.slow, trim_in: c.trim_in || 0,
       trim_out: c.trim_out || 0, label: c.label || "" })),
     song: S.song ? S.song.id : null, opts: { ...S.opts, drop: S.drop }, out: S.out, name: S.name, clip: S.sel };
 }
@@ -1003,30 +1405,32 @@ function applyFix(set) {
 function showPlan() {
   const p = S.plan, box = $("#plan"), notes = $("#plan-notes");
   box.innerHTML = ""; notes.innerHTML = "";
-  p.slots.forEach((s, i) => {
+  p.slots.forEach((s) => {
+    const ci = s.clip != null ? s.clip : 0, c = S.clips[ci]; if (!c) return;
     const d = document.createElement("div");
-    d.style.flex = s.length; d.style.background = PALETTE[i % PALETTE.length];
-    d.title = `${S.clips[i].name}: goal on beat ${s.goal_beat}`;
-    d.textContent = i + 1;
+    d.style.flex = s.length; d.style.background = PALETTE[ci % PALETTE.length];
+    d.title = `${c.name}: ${word()} on beat ${s.goal_beat}`;
+    d.textContent = ci + 1;
     const tick = document.createElement("i"); tick.style.left = (100 * s.goal_at / s.length) + "%"; d.appendChild(tick);
-    d.addEventListener("click", () => select(S.clips[i].id)); d.style.cursor = "pointer";
+    d.addEventListener("click", () => select(c.id)); d.style.cursor = "pointer";
     box.appendChild(d);
-    for (const n of s.notes) { const li = document.createElement("li"); li.textContent = `Clip ${i + 1}: ${n}`; notes.appendChild(li); }
+    for (const n of s.notes) { const li = document.createElement("li"); li.textContent = `Clip ${ci + 1}: ${n.replace(/goal/g, word())}`; notes.appendChild(li); }
   });
   const plat = S.info && S.info.platforms[S.opts.platform];
   const over = plat && p.total > plat.max_len + 0.5 ? ` · ⚠ longer than ${plat.label} allows (${mmss(plat.max_len)})` : "";
-  $("#plan-total").textContent = `${mmss(p.total)} · white line = goal on the beat${over}`;
+  const slots = p.slots.length > S.clips.length ? ` · ${p.slots.length} moments` : "";
+  $("#plan-total").textContent = `${mmss(p.total)}${slots} · white line = ${word()} on the beat${over}`;
   $("#plan-wrap").classList.remove("hidden");
 }
 
 // ------------------------------------------------------------------ render, queue, preview
 function busy() { return S.queue.some((j) => j.status === "running" || j.status === "queued"); }
-function needsCaptionModel() { return S.opts.captions && S.info && !S.info.features.captions.ready; }
+function needsCaptionModel() { return (S.opts.captions || S.opts.bleep) && S.info && !S.info.features.captions.ready; }
 function updateRenderButton() {
   let hint = "";
   if (!S.clips.length) hint = "Add some clips first.";
   else if (S.opts.mode === "montage" && !S.song) hint = "Choose a song for the montage.";
-  else if (needsCaptionModel()) hint = "Download the speech model for captions first (Style ▸ Captions).";
+  else if (needsCaptionModel()) hint = S.opts.captions ? "Download the speech model for captions first (Style ▸ Text)." : "Download the speech model for bleeping first (Style ▸ Effects & sound).";
   else if (S.opts.mode === "singles" && !S.song) hint = "No song: Shorts will use only the clip audio.";
   else if (S.opts.mode === "enhance") hint = "Each clip is saved as its own enhanced copy.";
   const blocked = !S.clips.length || (S.opts.mode === "montage" && (!S.song || !S.plan)) || needsCaptionModel();
@@ -1222,7 +1626,7 @@ function showKeys() {
   const k = (keys, what) => `<span>${keys.map((x) => `<span class="kbd">${x}</span>`).join(" ")}</span><span>${what}</span>`;
   openModal(head("Keyboard shortcuts") + `<div class="keys">
     <h4>Clip editor</h4>${k(["Space"], "Play / pause")}${k(["←", "→"], "Back / forward one frame")}${k(["⇧←", "⇧→"], "Half a second")}
-    ${k(["G"], "Set the goal at the playhead")}${k(["I", "O"], "Start / end the clip at the playhead")}${k(["↑", "↓"], "Previous / next clip")}
+    ${k(["G"], `Set the ${word()} at the playhead`)}${k(["M"], "Mark another big moment at the playhead")}${k(["I", "O"], "Start / end the clip at the playhead")}${k(["↑", "↓"], "Previous / next clip")}
     <h4>Clip list</h4>${k(["Enter"], "Select the clip")}${k(["Delete"], "Remove it")}${k(["Alt ↑", "Alt ↓"], "Move it up / down")}
     <h4>Song</h4>${k(["←", "→"], "On the waveform: move the drop one beat (⇧ four beats)")}
     <h4>Everywhere</h4>${k([MOD + "Z"], "Undo")}${k([IS_MAC ? "⇧⌘Z" : "Ctrl+Y"], "Redo")}${k(["P"], "Quick preview")}${k([MOD + "Enter"], "Render")}
@@ -1333,10 +1737,10 @@ async function loadSnapshot(data, proj) {
   refreshAll(); showProjectName();
   if (data.song) await loadSong(data.song, data.drop, { noCheckpoint: true });
   if (data.clips && data.clips.length) {
-    const restoreMap = {}; data.clips.forEach((c) => { restoreMap[c.path] = c; });
-    await addClips(data.clips.map((c) => c.path), restoreMap, { noCheckpoint: true });
-    const order = data.clips.map((c) => c.path);
-    S.clips.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
+    const restoreMap = {}; data.clips.forEach((c) => { restoreMap[clipKey(c)] = c; });
+    await addClips(clipItems(data.clips), restoreMap, { noCheckpoint: true, quiet: true });
+    const order = data.clips.map(clipKey);
+    S.clips.sort((a, b) => order.indexOf(clipKey(a)) - order.indexOf(clipKey(b)));
     renderClips(); if (S.clips[0]) select(S.clips[0].id);
   }
   S.project.dirty = !proj.path; showProjectName(); refreshPlan();
@@ -1441,8 +1845,8 @@ async function tryDemo() {
 $("#try-demo").addEventListener("click", tryDemo);
 
 const TOUR = [
-  { sel: "#card-clips", title: "1 · Add your clips", text: "Click Add clips… or drop video files onto this window. Kirinuki listens for the crowd and finds the goal in each one." },
-  { sel: "#editor-card", title: "2 · Check the goal", text: "Pick a clip to see where its goal was found. Move it with G, trim the clip with I and O, and add text that pops up on the goal." },
+  { sel: "#card-clips", title: "1 · Add your clips", text: "Click Add clips… or drop video files onto this window. Pick your game first: Kirinuki listens (and can watch the kill feed) to find the big moment in each one." },
+  { sel: "#editor-card", title: "2 · Check the big moment", text: "Pick a clip to see where its big moment was found. Move it with G, add more with M, trim with I and O, and add text that pops up on it." },
   { sel: "#card-song", title: "3 · Choose the song", text: "The beat and the drop are found for you. The first goal lands right on the drop. Click the waveform to move it." },
   { sel: "#card-style", title: "4 · Pick a style", text: "Choose a look (or make your own), where you'll post it, and add a title, captions or your channel name." },
   { sel: "#card-make", title: "5 · Preview and render", text: "Quick preview shows the edit in seconds. Render makes the full 1080×1920, 60 fps Short. Queue as many as you like." },
@@ -1699,6 +2103,7 @@ if (APP_WINDOW) { window.addEventListener("resize", saveGeom); setInterval(saveG
   try {
     const info = await api("info");
     S.info = info; S.prefs = info.prefs; S.looks = info.looks || {};
+    S.templates = info.templates || {}; S.watchFolder = info.watch_folder || null;
     applyPrefs(); renderLooks();
     $("#version").textContent = `v${info.version}`;
     if (info.missing.length) {
@@ -1717,14 +2122,14 @@ if (APP_WINDOW) { window.addEventListener("resize", saveGeom); setInterval(saveG
       $("#name").value = S.name;
       if (last.song) loadSong(last.song, last.drop, { noCheckpoint: true });
       if (last.clips && last.clips.length) {
-        const restoreMap = {}; last.clips.forEach((c) => { restoreMap[c.path] = c; });
-        await addClips(last.clips.map((c) => c.path), restoreMap, { noCheckpoint: true });
-        const order = last.clips.map((c) => c.path);
-        S.clips.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
+        const restoreMap = {}; last.clips.forEach((c) => { restoreMap[clipKey(c)] = c; });
+        await addClips(clipItems(last.clips), restoreMap, { noCheckpoint: true, quiet: true });
+        const order = last.clips.map(clipKey);
+        S.clips.sort((a, b) => order.indexOf(clipKey(a)) - order.indexOf(clipKey(b)));
         renderClips();
       }
     }
-    renderLooks(); syncOptions(); syncTextOpts();
+    renderLooks(); syncGame(); syncOptions(); syncTextOpts(); syncFind(); startWatch();
     $("#out").value = S.out;
     refreshHistoryCount(); loadRecent();
     poll();

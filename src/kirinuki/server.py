@@ -28,7 +28,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import APP_NAME, __version__, beats, captions, demo, engine, system, updater, youtube
+from . import APP_NAME, __version__, beats, captions, demo, engine, games, system, updater, youtube
 
 IDLE_LIMIT = 15 * 60
 TOKEN = secrets.token_urlsafe(18)
@@ -38,13 +38,14 @@ UPLOAD_MAX = 16 * 1024 ** 3
 log = logging.getLogger("kirinuki")
 
 state = {"last_seen": time.time(), "queue": [], "clips": {}, "songs": {}, "media": {}, "preview": None,
-         "base": None, "server": None}
+         "base": None, "server": None, "watch": {"folder": None, "seen": {}, "new": [], "error": None},
+         "highlights": {}}
 lock = threading.Lock()
 wake = threading.Event()
 
 PREFS = {"text_size": (1.0, 1.15, 1.3), "sound": (True, False), "notify": (True, False), "gpu": (True, False),
          "auto_update": (True, False), "own_window": (True, False), "reduce_motion": (False, True),
-         "safe_guides": (True, False), "tour_done": (False, True)}
+         "safe_guides": (True, False), "tour_done": (False, True), "watch_on": (False, True)}
 
 
 def _setup_logging():
@@ -89,22 +90,46 @@ def describe_clip(info):
     return " · ".join(bits), tips
 
 
-def add_clip(path):
+def detect(path, info, d=None):
+    """Find a clip's moments with the game pack and detection options in d:
+    {"game", "feed" (region or None), "voice" (bool)}."""
+    d = d or {}
+    words = None
+    if d.get("voice") and captions.model_ready():
+        try:
+            words = captions.words(path)
+        except Exception:  # noqa: BLE001
+            words = None
+    return games.find_moments(path, info["duration"], d.get("game") or games.DEFAULT, d.get("feed"), words)
+
+
+def add_clip(path, d=None, part=None):
+    """Load a clip (cached), finding its moments. part=[start, end, goal, extra]: one highlight
+    of a long recording, which becomes its own clip, trimmed to that window."""
     path = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(path):
         raise ValueError("That file isn't there any more (moved or deleted?).")
     st = os.stat(path)
-    cid = _id(f"{path}|{st.st_size}|{int(st.st_mtime)}")
+    key = f"{path}|{st.st_size}|{int(st.st_mtime)}"
+    if part:
+        key += f"|{float(part[0]):.2f}"
+    cid = _id(key)
     with lock:
         if cid in state["clips"]:
             return state["clips"][cid]
     info = engine.probe(path)
-    saved = load_settings().get("goals", {}).get(path)
-    if saved is not None:
+    extra = []
+    saved = load_settings().get("goals", {}).get(path) if not part else None
+    if part:
+        goal, conf, how = float(part[2]), 1.0, "auto"
+        extra = [float(t) for t in (part[3] if len(part) > 3 else [])]
+    elif info["duration"] > games.LONG_CLIP:
+        goal, conf, how = round(min(5.0, info["duration"] / 2), 2), 0.0, "long"
+    elif saved is not None:
         goal, conf, how = float(saved), 1.0, "saved"
     else:
-        goal, conf = engine.detect_goal(path, info["duration"])
-        goal, conf, how = float(goal), float(conf), "auto"
+        m = detect(path, info, d)
+        goal, conf, how, extra = float(m["main"]), float(m["confidence"]), "auto", m["extra"]
     thumb = os.path.join(_cache_dir("thumbs"), cid + ".jpg")
     if not os.path.exists(thumb):
         engine.thumbnail(path, min(goal, info["duration"] - 0.1), thumb)
@@ -115,14 +140,142 @@ def add_clip(path):
         if os.path.exists(prev) or engine.browser_preview(path, prev):
             playable = prev
     summary, tips = describe_clip(info)
-    clip = {"id": cid, "path": path, "name": os.path.basename(path), "info": info,
-            "goal": round(goal, 2), "confidence": round(conf, 2), "goal_source": how,
-            "summary": summary, "tips": tips,
+    name = os.path.basename(path)
+    if part:
+        name += f" · {engine.fmt_time(float(part[2]))}"
+    clip = {"id": cid, "path": path, "name": name, "info": info,
+            "goal": round(goal, 2), "extra": [round(t, 2) for t in extra], "confidence": round(conf, 2),
+            "goal_source": how, "summary": summary, "tips": tips, "long": not part and info["duration"] > games.LONG_CLIP,
+            "part": [round(float(part[0]), 2), round(float(part[1]), 2)] if part else None,
             "thumb": register_media(thumb) if os.path.exists(thumb) else None,
             "video": register_media(playable)}
     with lock:
         state["clips"][cid] = clip
     return clip
+
+
+def redetect(body):
+    """Find the moments again (another game picked, kill feed or voice turned on)."""
+    d = _detect_opts(body)
+    out = {}
+    for cid in (body.get("ids") or [])[:200]:
+        c = state["clips"].get(cid)
+        if not c or c.get("long") or c.get("part"):
+            continue
+        m = detect(c["path"], c["info"], d)
+        c.update(goal=round(float(m["main"]), 2), extra=[round(t, 2) for t in m["extra"]],
+                 confidence=float(m["confidence"]), goal_source="auto")
+        out[cid] = {"goal": c["goal"], "extra": c["extra"], "confidence": c["confidence"], "how": m["how"]}
+    return {"clips": out}
+
+
+def _detect_opts(body):
+    o = body.get("detect") or {}
+    gid = o.get("game") if o.get("game") in games.GAMES else games.DEFAULT
+    feed = None
+    if o.get("feed"):
+        feed = _box(o.get("feed_region")) or games.GAMES[gid]["feed"]
+    return {"game": gid, "feed": feed, "voice": bool(o.get("voice"))}
+
+
+def _box(v):
+    """A [x, y, w, h] box in fractions of the frame, or None."""
+    try:
+        x, y, w, h = [float(t) for t in v]
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x < 1 and 0 <= y < 1 and 0.03 <= w <= 1 and 0.03 <= h <= 1):
+        return None
+    return [round(x, 4), round(y, 4), round(min(w, 1 - x), 4), round(min(h, 1 - y), 4)]
+
+
+def find_highlights(body):
+    """Start looking for the best moments in a long recording; poll with the same id."""
+    cid = body.get("id")
+    c = state["clips"].get(cid)
+    if not c:
+        raise ValueError("That recording isn't loaded any more. Add it again.")
+    job = state["highlights"].get(cid)
+    if body.get("poll"):
+        if not job:
+            return {"state": "none"}
+        return {k: v for k, v in job.items() if k != "thread"}
+    if job and job["state"] == "working":
+        return {k: v for k, v in job.items() if k != "thread"}
+    d = _detect_opts(body)
+    count = max(2, min(20, int(body.get("count") or 8)))
+    job = {"state": "working", "detail": "Starting…", "clips": [], "error": None}
+    state["highlights"][cid] = job
+
+    def run():
+        try:
+            wins = games.highlights(c["path"], c["info"]["duration"], d["game"], d["feed"], count,
+                                    lambda msg: job.update(detail=msg))
+            if not wins:
+                raise ValueError("No big moments stood out. Try another game in the list, or trim it by hand.")
+            job["detail"] = f"Found {len(wins)} moments. Making the clips…"
+            job["clips"] = [add_clip(c["path"], d, [w["start"], w["end"], w["goal"], w["extra"]]) for w in wins]
+            job["state"] = "done"
+        except Exception as e:  # noqa: BLE001
+            job.update(state="failed", error=str(e)[:300])
+            log.error("highlights failed: %s", e)
+
+    threading.Thread(target=run, daemon=True).start()
+    return {k: v for k, v in job.items() if k != "thread"}
+
+
+# ------------------------------------------------------------------ watch folder
+def watch_status():
+    w = state["watch"]
+    with lock:
+        new, w["new"] = w["new"], []
+    return {"folder": w["folder"], "new": new, "error": w["error"]}
+
+
+def _watch_tick():
+    """Look for new videos in the watched folder. A file counts once its size has stopped
+    changing (the recorder has finished writing it). Files there before watching began are skipped."""
+    p = prefs()
+    folder = load_settings().get("watch_folder")
+    w = state["watch"]
+    if not p.get("watch_on") or not folder:
+        w.update(folder=None, seen={}, error=None)
+        return
+    if not os.path.isdir(folder):
+        w["error"] = "The watched folder isn't there any more."
+        return
+    if w["folder"] != folder:                 # start: everything already there counts as seen
+        w.update(folder=folder, seen={}, error=None)
+        for name in os.listdir(folder):
+            w["seen"][os.path.join(folder, name)] = -1
+        return
+    w["error"] = None
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        if os.path.splitext(name)[1].lower() not in system.VIDEO_EXTS or not os.path.isfile(path):
+            continue
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        before = w["seen"].get(path)
+        if before == -1 or (isinstance(before, str)):
+            continue
+        if before is not None and before == size and size > 0:
+            w["seen"][path] = "done"
+            with lock:
+                w["new"].append(path)
+        else:
+            w["seen"][path] = size
+
+
+def _watcher():
+    while True:
+        try:
+            _watch_tick()
+        except Exception as e:  # noqa: BLE001
+            state["watch"]["error"] = str(e)[:200]
+        time.sleep(2.0)
 
 
 def friendly_clip_error(path, e):
@@ -214,9 +367,14 @@ def _clip_list(items):
         t_out = float(it.get("trim_out") or d)
         t_out = d if t_out <= 0 else max(t_in + 0.2, min(d, t_out))
         if not t_in <= goal <= t_out:
-            raise ValueError(f"The goal in {c['name']} is outside its trimmed part. Move the goal or the trim.")
+            raise ValueError(f"The big moment in {c['name']} is outside its trimmed part. Move it or the trim.")
+        extra = []
+        for t in (it.get("extra") or [])[:20]:
+            t = float(t)
+            if t_in <= t <= t_out and abs(t - goal) > 0.05:
+                extra.append(t)
         out.append({"id": c["id"], "path": c["path"], "name": c["name"], "info": c["info"], "goal": goal,
-                    "slow": bool(it.get("slow")), "trim_in": t_in, "trim_out": t_out,
+                    "extra": sorted(extra), "slow": bool(it.get("slow")), "trim_in": t_in, "trim_out": t_out,
                     "label": str(it.get("label") or "")[:40]})
     return out
 
@@ -243,8 +401,11 @@ def _opts(body):
     elif style not in engine.STYLES:
         raise ValueError("unknown look")
     layout = o.get("layout", "zoom")
-    if layout not in ("zoom", "fit"):
+    if layout not in ("zoom", "fit", "facecam"):
         raise ValueError("unknown layout")
+    facecam = _box(o.get("facecam"))
+    if layout == "facecam" and not facecam:
+        raise ValueError("Draw a box around your webcam first (Style → 16:9 clips → Facecam on top).")
     platform = o.get("platform", "all")
     if platform not in engine.SAFE:
         raise ValueError("unknown platform")
@@ -263,6 +424,10 @@ def _opts(body):
            "watermark_text": str(o.get("watermark_text") or "")[:40], "watermark_image": img or None,
            "watermark_pos": pos, "captions": bool(o.get("captions")),
            "caption_clean": o.get("caption_clean", True) is not False,
+           "game": o.get("game") if o.get("game") in games.GAMES else games.DEFAULT, "facecam": facecam,
+           "moment_fx": o.get("moment_fx", True) is not False, "punch_in": bool(o.get("punch_in")),
+           "speed_ramp": bool(o.get("speed_ramp")), "impact_sound": bool(o.get("impact_sound")),
+           "bleep": bool(o.get("bleep")),
            "gpu": prefs().get("gpu", True)}
     if out["beats_per_clip"] not in (4, 8, 16):
         raise ValueError("beats per clip must be 4, 8 or 16")
@@ -298,14 +463,20 @@ def clean_word(w):
     return w
 
 
+def is_swear(w):
+    """The speech model writes some swears as "f***" itself; the rest are found by SWEARS."""
+    return "*" in w or clean_word(w) != w
+
+
 def attach_words(clips, opts, progress=None):
-    """Put caption words on each clip (transcribing the ones not done yet)."""
-    if not opts.get("captions"):
+    """Put the spoken words on each clip (transcribing the ones not done yet), for captions
+    and for bleeping swears. Each word is marked "swear" when it is one."""
+    if not (opts.get("captions") or opts.get("bleep")):
         return
     for i, c in enumerate(clips):
         if progress:
             progress(f"Listening for speech in clip {i + 1} of {len(clips)}…")
-        words = captions.words(c["path"])
+        words = [dict(w, swear=is_swear(w["text"])) for w in captions.words(c["path"])]
         if opts.get("caption_clean", True):
             words = [dict(w, text=clean_word(w["text"])) for w in words]
         c["words"] = words
@@ -318,6 +489,8 @@ def _check_ready(opts):
         raise ValueError("Missing required tools: " + ", ".join(missing) + ". Reinstall Kirinuki.")
     if opts.get("captions") and not captions.model_ready():
         raise ValueError("Captions need the speech model first. Click “Download” next to Captions.")
+    if opts.get("bleep") and not captions.model_ready():
+        raise ValueError("Bleeping swears needs the speech model first. Click “Download” next to it.")
 
 
 def build_items(mode, clips, song, opts, body, out_dir):
@@ -497,6 +670,8 @@ def start_preview(body):
     opts = dict(_opts(body), preview=True, quality="draft")
     if opts.get("captions") and not captions.model_ready():
         opts["captions"] = False
+    if opts.get("bleep") and not captions.model_ready():
+        opts["bleep"] = False
     if mode != "montage":
         pick = body.get("clip")
         clips = [next((c for c in clips if c["id"] == pick), clips[0])]
@@ -838,27 +1013,37 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/pick":
             kind = body.get("kind")
             prompts = {"clips": "Choose your clips", "song": "Choose a song", "image": "Choose your logo image",
-                       "folder": "Choose where to save your Shorts", "project": "Open a project"}
+                       "folder": "Choose where to save your Shorts", "project": "Open a project",
+                       "watch": "Choose the folder your clips are saved to"}
             if kind not in prompts:
                 raise ValueError("unknown picker")
             start = body.get("start") or folders().get(kind)
-            paths = system.pick(kind, prompts[kind], start)
-            if paths:
+            paths = system.pick("folder" if kind == "watch" else kind, prompts[kind], start)
+            if paths and kind != "watch":
                 where = paths[0] if kind == "folder" else os.path.dirname(paths[0])
                 save_settings({"folders": dict(folders(), **{kind: where})})
             return {"paths": paths}
         if route == "/api/clips":
-            paths = [str(p) for p in (body.get("paths") or [])[:200]]
+            items = (body.get("paths") or [])[:200]
+            d = _detect_opts(body)
 
-            def one(p):
+            def one(it):
+                p = it.get("path") if isinstance(it, dict) else it
+                part = it.get("part") if isinstance(it, dict) else None
                 try:
-                    return add_clip(p), None
-                except (ValueError, RuntimeError) as e:
-                    return None, friendly_clip_error(p, e)
+                    return add_clip(str(p), d, part), None
+                except (ValueError, RuntimeError, TypeError, IndexError) as e:
+                    return None, friendly_clip_error(str(p), e)
 
             with ThreadPoolExecutor(4) as pool:
-                results = list(pool.map(one, paths))
+                results = list(pool.map(one, items))
             return {"clips": [c for c, _ in results if c], "errors": [e for _, e in results if e]}
+        if route == "/api/redetect":
+            return redetect(body)
+        if route == "/api/highlights":
+            return find_highlights(body)
+        if route == "/api/watch":
+            return watch_status()
         if route == "/api/song":
             return {"song": add_song(str(body["path"]))}
         if route == "/api/upload-check":
@@ -1029,6 +1214,27 @@ def update_settings(body):
             changes["window"] = {k: int(w[k]) for k in ("w", "h", "x", "y") if k in w}
         except (TypeError, ValueError):
             pass
+    if "watch_folder" in body:
+        f = body["watch_folder"]
+        if f and not os.path.isdir(str(f)):
+            raise ValueError("That folder isn't there.")
+        changes["watch_folder"] = str(f) if f else None
+    if "template" in body:                              # save or delete a template
+        tps = load_settings().get("templates", {})
+        tp = body["template"]
+        if tp.get("delete"):
+            tps.pop(str(tp["delete"]), None)
+        else:
+            tid = str(tp.get("id") or secrets.token_hex(4))
+            name = str(tp.get("name") or "My template").strip()[:40] or "My template"
+            data = tp.get("data") if isinstance(tp.get("data"), dict) else {}
+            if len(json.dumps(data)) > 20_000:
+                raise ValueError("That template is too big.")
+            tps[tid] = {"name": name, "data": data}
+            save_settings({"templates": tps})
+            return {"ok": True, "id": tid, "templates": tps}
+        save_settings({"templates": tps})
+        return {"ok": True, "templates": tps}
     if "look" in body:                                  # save or delete a custom look
         looks = load_settings().get("looks", {})
         lk = body["look"]
@@ -1057,6 +1263,8 @@ def info():
             "default_out": system.default_output_dir(), "prefs": prefs(), "folders": folders(),
             "styles": {k: v["label"] for k, v in engine.STYLES.items()},
             "looks": settings.get("looks", {}), "knobs": engine.LOOK_KNOBS,
+            "games": games.public(), "long_clip": games.LONG_CLIP, "templates": settings.get("templates", {}),
+            "watch_folder": settings.get("watch_folder"),
             "preset_knobs": {k: preset_knobs(k) for k in engine.STYLES},
             "platforms": {k: {kk: v[kk] for kk in ("label", "top", "bottom", "left", "right", "max_len")}
                           for k, v in engine.SAFE.items()},
@@ -1182,6 +1390,7 @@ def main(open_browser=True):
     log.info("%s %s started at %s; tools: %s", APP_NAME, __version__, url.split("/?")[0],
              {n: system.find_tool(n) for n in system.TOOL_NAMES})
     threading.Thread(target=_watchdog, args=(server,), daemon=True).start()
+    threading.Thread(target=_watcher, daemon=True).start()
     threading.Thread(target=_startup_checks, daemon=True).start()
     threading.Thread(target=_worker, daemon=True).start()
     if open_browser:

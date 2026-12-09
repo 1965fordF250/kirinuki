@@ -1,18 +1,26 @@
 # Kirinuki
 
 **Turn gaming clips into beat-synced vertical Shorts.** Pick your clips and a song;
-Kirinuki finds the goal in every clip and the drop in the song, and cuts them together
-so every goal lands on the beat. Free, for Windows and Mac. Runs only on your computer.
+Kirinuki finds the big moment in every clip (a goal, a kill, a clutch) and the drop in the
+song, and cuts them together so every moment lands on the beat. Free, for Windows and Mac. Runs only on your computer.
 
 *Kirinuki* (切り抜き, "cut-out") is the Japanese word for highlight clips cut from a stream.
 
 - **Montage** of many clips, cut every 4, 8 or 16 beats, the drop hitting on the first goal.
 - **One Short per clip**, each with the drop on its goal.
 - **Enhance only**: each clip kept as it is, just cleaned up, colour graded and sharpened.
-- **Rocket League look:** punchy colour and contrast, zoom punch, flash and shake on the goal.
-  Or a clean look for other games.
-- **9:16 and 16:9 clips:** wide clips zoom to fill or fit over a blurred background.
-- **Check every goal** in the built-in player and fix it with one key. Your times are remembered.
+- **Game packs** for Rocket League, Counter-Strike 2, Valorant, Call of Duty, Apex Legends,
+  Deadlock, Fortnite and any other game: moment finding, text and a look tuned for each.
+- **Several moments per clip**, each cut to its own beat. Shooters can also have the **kill feed**
+  watched for kills, and the **voice chat** listened to for hype.
+- **Find highlights** in long recordings, and **watch a folder** (OBS, ShadowPlay, Medal) so new
+  clips show up on their own.
+- **9:16 and 16:9 clips:** wide clips zoom to fill, fit over a blurred background, or put your
+  **facecam on top** with the game below.
+- **Effects you can turn on and off:** zoom, flash and shake on each moment, a punch-in, a speed
+  ramp into slow-mo, an impact sound, and bleeped swearing.
+- **Templates:** save your whole setup and use it again in one click.
+- **Check every moment** in the built-in player and fix it with one key. Your times are remembered.
 - Everything included: the downloads contain FFmpeg.
 
 ## Download
@@ -46,15 +54,19 @@ down and click **Open Anyway** next to the Kirinuki message.
 1. Open **Kirinuki**. It opens as a page in your web browser (or its own window, see
    Settings); nothing is uploaded. The first time, a short tour shows you around, and
    **Try it with sample clips** loads three made-up clips and a song to play with.
-2. **Add clips…**, or drop video files anywhere on the window. Drag (or Alt+↑/↓) to reorder.
-3. Click each clip and check the **goal** marker. If it's off, scrub to the moment the ball
-   goes in and press **Set goal here** or **G**. **I** and **O** trim the clip's start and end.
-   Clips with a ⚠ are the ones the app was least sure about. Add **goal text** ("1v3 CLUTCH")
-   to pop up on the goal.
+2. Pick your **game**, then **Add clips…**, or drop video files anywhere on the window. Drag
+   (or Alt+↑/↓) to reorder. **⚙ Options** next to the game turns on the kill feed, voice chat
+   and a watched folder. A recording longer than two minutes gets a **Find highlights** button.
+3. Click each clip and check the big-moment marker. If it's off, scrub to the moment and press
+   **Set goal here** (or **Set play here**) or **G**. **M** marks another moment in the same clip.
+   **I** and **O** trim the clip's start and end. Clips with a ⚠ are the ones the app was least
+   sure about. Add text ("1v3 CLUTCH") to pop up on the moment.
 4. **Choose song…**. The beat and the drop are found for you. Click the waveform to move the
    drop (that picks which part of the song plays), and **Hear the drop** to check it.
-5. Pick **Montage**, **One Short per clip** or **Enhance only**, a **look** (or make your own),
-   where you're **posting**, and any **title**, **captions** or **channel name / logo**.
+5. In **Style**, pick **Montage**, **One Short per clip** or **Enhance only**, a **look** (or
+   make your own) and where you're **posting** (**Look & format**); any **title**, **captions**
+   or **channel name / logo** (**Text**); and the effects and volumes (**Effects & sound**).
+   **Templates ▾** saves all of it for next time.
 6. Press **▶ Quick preview** (P) to see the edit in seconds, then **Render**. Renders queue
    up, so you can keep editing; a sound and a notification tell you when they're done.
 
@@ -70,7 +82,8 @@ when a song looks like a released track. Royalty-free music is the safe choice f
 monetized Shorts.
 
 **Captions** are made on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
-The speech model (60 MB) is downloaded the first time you turn captions on.
+The speech model (60 MB) is downloaded the first time you turn on captions, swear bleeping
+or voice-chat listening.
 
 ## Run from source
 
@@ -127,6 +140,7 @@ quota (10,000 units, about 6 uploads) is shared by everyone using the app.
 |---|---|
 | `src/kirinuki/engine.py` | Probing clips, goal detection, beat-synced planning, ffmpeg rendering |
 | `src/kirinuki/beats.py` | Tempo, beats and drop detection (numpy only) |
+| `src/kirinuki/games.py` | Game packs, finding moments (sound, kill feed, voice chat) and highlights in long recordings |
 | `src/kirinuki/server.py` | Local web server the page talks to (127.0.0.1 only, per-launch token), render queue, history, projects |
 | `src/kirinuki/captions.py` | Speech-to-text for captions (whisper.cpp) |
 | `src/kirinuki/updater.py` | Update check and one-click install |

@@ -59,6 +59,11 @@ STYLES = {
     "vhs": {"label": "VHS", **_look(1.1, 1.25, 1.0, sharpen=0.0, grain=14, zoom=0.15, flash=0.5, shake=10,
                                      extra="gblur=sigma=0.7,rgbashift=rh=3:bh=-3,"
                                            "drawgrid=w=iw:h=4:t=1:c=black@0.22")},
+    "tactical": {"label": "Tactical", **_look(1.2, 1.12, 1.0, s_curve=True, teal_orange=0.05, sharpen=0.8,
+                                               zoom=0.16, flash=0.45, shake=8,
+                                               extra="colorbalance=rs=-0.03:bs=0.04:rm=-0.02:bm=0.03")},
+    "gritty": {"label": "Gritty", **_look(1.3, 0.95, 0.98, s_curve=True, teal_orange=0.14, sharpen=0.7,
+                                         vignette=True, grain=5, zoom=0.2, flash=0.55, shake=16)},
     "clean": {"label": "Clean", **_look(1.08, 1.15, 1.0, sharpen=0.4, zoom=0.12, flash=0.35, shake=0)},
 }
 
@@ -243,94 +248,274 @@ def grade_filter(g):
     return ",".join(parts)
 
 
+RAMP = {"speed": 1.6, "src": 1.6}          # speed ramp: 1.6 s of footage at 1.6x into the slow-mo
+PUNCH = {"amount": 0.22, "rise": 0.45, "hold": 1.1, "decay": 0.35}
+FACECAM_SHARE = (0.26, 0.42)               # the webcam strip's height, as a share of the frame
+
+
+def facecam_height(box, info, cv=FULL):
+    """Height of the webcam strip on top: the box's own shape at full width, within limits."""
+    bw, bh = box[2] * info["width"], box[3] * info["height"]
+    h = cv.w * bh / max(1.0, bw)
+    h = max(FACECAM_SHARE[0] * cv.h, min(FACECAM_SHARE[1] * cv.h, h))
+    return int(round(h / 2)) * 2
+
+
+def compose_filters(src, dst, info, layout, grade, cv=FULL, facecam=None, effects=None):
+    """[src] (timed, full source frames) -> [dst] at cv.w x cv.h: the 16:9 layout, the colour grade
+    and the effects (a zoompan + eq string builder, called with the size of the part it moves).
+    With the facecam layout the webcam box is put on top, still, and only the game part moves."""
+    w, h = cv.w, cv.h
+    f = []
+    if layout == "facecam" and facecam and not info["vertical"]:
+        x, y, bw, bh = facecam
+        ch = facecam_height(facecam, info, cv)
+        gh = h - ch
+        f.append(f"[{src}]split=2[{dst}g0][{dst}c0]")
+        f.append(f"[{dst}c0]crop=iw*{num(bw)}:ih*{num(bh)}:iw*{num(x)}:ih*{num(y)},"
+                 f"scale={w}:{ch}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{ch},setsar=1,"
+                 f"{grade}[{dst}c]")
+        f.append(f"[{dst}g0]scale={w}:{gh}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{gh},"
+                 f"setsar=1,{grade}[{dst}g1]")
+        f.append(f"[{dst}g1]{effects(w, gh) if effects else 'null'}[{dst}g]")
+        f.append(f"[{dst}c][{dst}g]vstack=inputs=2,format=yuv420p,setsar=1[{dst}]")
+        return f
+    lay = layout if layout in ("zoom", "fit") else "zoom"
+    f += layout_filter(src, f"{dst}l", info, lay, cv)
+    f.append(f"[{dst}l]{grade}" + (f",{effects(w, h)}" if effects else "") + f",format=yuv420p,setsar=1[{dst}]")
+    return f
+
+
+def _max_expr(terms):
+    if not terms:
+        return "0"
+    e = terms[0]
+    for t in terms[1:]:
+        e = f"max({e},{t})"
+    return e
+
+
 def segment_filters(k, info, goal, t_slot, t_goal, style, layout, slow=False,
-                    beat=None, beat_phase=0.0, cut_fx=True, cv=FULL):
+                    beat=None, beat_phase=0.0, cut_fx=True, cv=FULL, fx=None, extra=(), facecam=None):
     """Input k -> [mv{k}][ma{k}], exactly t_slot seconds, with the goal at t_goal.
 
-    Plays at normal speed (or slow-mo after the goal when slow=True), holds the last
-    frame if the clip runs out, and adds the goal punch, flash and shake, a punch on the
-    cut, and small zoom pulses on the beat before the goal."""
+    Plays at normal speed (or slow-mo after the goal when slow=True, with fx["speed_ramp"] a
+    quick fast-forward into it), holds the last frame if the clip runs out, and adds the
+    moment's punch, flash and shake (on the goal and every `extra` moment, in clip time),
+    a punch on the cut, and small zoom pulses on the beat before the goal.
+    Returns the filters and timing facts, including every moment's output time."""
     m = MONTAGE
-    fx = style["fx"]
+    fo = fx or {}
+    look_fx = style["fx"]
     f_slow = m["slowmo_factor"] if slow else 1.0
     lead = m["slow_lead"]
+    ramp = bool(slow and fo.get("speed_ramp"))
     slow_out_start = max(0.0, t_goal - lead / f_slow)
     src_slow_start = goal - lead
-    src_norm_start = max(0.0, src_slow_start - slow_out_start)
+    if ramp:
+        fast_out = min(slow_out_start, RAMP["src"] / RAMP["speed"])
+        src_fast_start = max(0.0, src_slow_start - fast_out * RAMP["speed"])
+        fast_out = (src_slow_start - src_fast_start) / RAMP["speed"]
+    else:
+        src_fast_start, fast_out = src_slow_start, 0.0
+    fast_out_start = slow_out_start - fast_out
+    src_norm_start = max(0.0, src_fast_start - fast_out_start)
     src_slow_end = min(info["duration"], src_slow_start + (t_slot - slow_out_start) * f_slow)
     src_slow_start = max(src_norm_start, src_slow_start)
-    actual_goal = (goal - src_norm_start) if not slow else \
-        (src_slow_start - src_norm_start) + lead / f_slow
+    src_fast_start = max(src_norm_start, min(src_fast_start, src_slow_start))
+    norm_len = src_fast_start - src_norm_start
+    fast_len = (src_slow_start - src_fast_start) / RAMP["speed"]
 
-    W, H, FPS = cv.w, cv.h, cv.fps
-    f = layout_filter(f"{k}:v", f"lay{k}", info, layout, cv)
-    f.append(f"[lay{k}]{grade_filter(style['grade'])},fps={FPS},split=2[n{k}][s{k}]")
-    f.append(f"[n{k}]trim={num(src_norm_start)}:{num(src_slow_start)},setpts=PTS-STARTPTS[nv{k}]")
-    f.append(f"[s{k}]trim={num(src_slow_start)}:{num(src_slow_end)},"
-             f"setpts=(PTS-STARTPTS)/{num(f_slow)},fps={FPS}[sv{k}]")
-    f.append(f"[nv{k}][sv{k}]concat=n=2:v=1:a=0,tpad=stop_mode=clone:stop_duration={num(t_slot)},"
+    def to_out(t):
+        """Clip time -> output time in this segment (None when the moment isn't shown)."""
+        if t < src_norm_start or t > src_slow_end:
+            return None
+        if t <= src_fast_start:
+            return t - src_norm_start
+        if t <= src_slow_start:
+            return norm_len + (t - src_fast_start) / RAMP["speed"]
+        return norm_len + fast_len + (t - src_slow_start) / f_slow
+
+    actual_goal = to_out(goal) if to_out(goal) is not None else t_goal
+    moments = [actual_goal] + [o for o in (to_out(t) for t in extra) if o is not None and o < t_slot - 0.05]
+
+    FPS = cv.fps
+    parts = [(src_norm_start, src_fast_start, 1.0), (src_fast_start, src_slow_start, RAMP["speed"]),
+             (src_slow_start, src_slow_end, f_slow)]
+    f = [f"[{k}:v]setsar=1,split=3[p0{k}][p1{k}][p2{k}]"]
+    for i, (a, b, sp) in enumerate(parts):
+        f.append(f"[p{i}{k}]trim={num(a)}:{num(max(a, b))},setpts=(PTS-STARTPTS)/{num(sp)},fps={FPS}[q{i}{k}]")
+    f.append(f"[q0{k}][q1{k}][q2{k}]concat=n=3:v=1:a=0,tpad=stop_mode=clone:stop_duration={num(t_slot)},"
              f"trim=0:{num(t_slot)},setpts=PTS-STARTPTS[cv{k}]")
 
-    G = num(actual_goal)
-    R, D, Z = num(fx["zoom_rise"]), num(fx["zoom_decay"]), num(fx["zoom_amount"])
-    goal_env = f"if(lt(it,{G}-{R}),0,if(lt(it,{G}),(it-({G}-{R}))/{R},exp(-(it-{G})/{D})))"
-    zoom = f"1+{Z}*{goal_env}"
+    on = fo.get("moment_fx", True) is not False
+    Z = num(look_fx["zoom_amount"] if on else 0)
+    R, D = num(look_fx["zoom_rise"]), num(look_fx["zoom_decay"])
+    envs = [f"if(lt(it,{num(g)}-{R}),0,if(lt(it,{num(g)}),(it-({num(g)}-{R}))/{R},exp(-(it-{num(g)})/{D})))"
+            for g in moments]
+    zoom = f"1+{Z}*{_max_expr(envs)}"
+    if fo.get("punch_in"):
+        P = PUNCH
+        pe = [f"if(lt(it,{num(g - P['rise'])}),0,if(lt(it,{num(g)}),(it-{num(g - P['rise'])})/{num(P['rise'])},"
+              f"if(lt(it,{num(g + P['hold'])}),1,exp(-(it-{num(g + P['hold'])})/{num(P['decay'])}))))" for g in moments]
+        zoom += f"+{num(P['amount'])}*{_max_expr(pe)}"
     if cut_fx:
         zoom += f"+{num(m['cut_punch'])}*exp(-it/0.12)"
+    G = num(actual_goal)
     if beat:
         bt = num(beat)
         ph = num(beat_phase % beat)
         zoom += f"+{num(m['beat_pulse'])}*exp(-mod(it-{ph}+{bt}*1000,{bt})/0.07)*lt(it,{G}-0.3)"
-    shake_amt = fx["shake_px"] * 2 * cv.s
+    shake_amt = look_fx["shake_px"] * 2 * cv.s if on else 0
     if shake_amt:
-        shake = f"{num(shake_amt)}*sin(it*53)*exp(-(it-{G})*{num(fx['shake_decay'])})*gte(it,{G})"
+        shake = "+".join(f"{num(shake_amt)}*sin(it*53)*exp(-(it-{num(g)})*{num(look_fx['shake_decay'])})"
+                         f"*gte(it,{num(g)})*lt(it,{num(g)}+1.5)" for g in moments)
         shake_y = shake.replace("sin(it*53)", "cos(it*41)")
     else:
         shake = shake_y = "0"
-    L = num(fx["flash_length"])
-    flash = f"{num(fx['flash'])}*max(0,1-(t-{G})/{L})*gte(t,{G})"
+    L = num(look_fx["flash_length"])
+    flash = "+".join(f"{num(look_fx['flash'] if on else 0)}*max(0,1-(t-{num(g)})/{L})*gte(t,{num(g)})"
+                     for g in moments)
     if cut_fx:
         flash += f"+{num(m['cut_flash'])}*max(0,1-t/0.06)"
-    sat = f"1+{num(fx['saturation_kick'])}*max(0,1-(t-{G})/({L}*4))*gte(t,{G})"
-    f.append(f"[cv{k}]scale={W * 2}:{H * 2}:flags=bicubic,"
-             f"zoompan=z='{zoom}':d=1:s={W}x{H}:fps={FPS}"
-             f":x='iw/2-iw/zoom/2+{shake}':y='ih/2-ih/zoom/2+{shake_y}',"
-             f"eq=brightness='{flash}':saturation='{sat}':eval=frame,format=yuv420p,setsar=1[mv{k}]")
+    sat = "1+" + "+".join(f"{num(look_fx['saturation_kick'] if on else 0)}*max(0,1-(t-{num(g)})/({L}*4))"
+                          f"*gte(t,{num(g)})" for g in moments)
+
+    def effects(w, h):
+        return (f"scale={w * 2}:{h * 2}:flags=bicubic,"
+                f"zoompan=z='{zoom}':d=1:s={w}x{h}:fps={FPS}"
+                f":x='iw/2-iw/zoom/2+{shake}':y='ih/2-ih/zoom/2+{shake_y}',"
+                f"eq=brightness='{flash}':saturation='{sat}':eval=frame")
+
+    f += compose_filters(f"cv{k}", f"mv{k}", info, layout, grade_filter(style["grade"]), cv, facecam, effects)
 
     if info["has_audio"]:
-        f.append(f"[{k}:a]aresample={SR},aformat=channel_layouts=stereo,asplit=2[na{k}][sa{k}]")
-        f.append(f"[na{k}]atrim={num(src_norm_start)}:{num(src_slow_start)},asetpts=PTS-STARTPTS[naa{k}]")
+        f.append(f"[{k}:a]aresample={SR},aformat=channel_layouts=stereo,asplit=3[a0{k}][a1{k}][a2{k}]")
+        f.append(f"[a0{k}]atrim={num(src_norm_start)}:{num(src_fast_start)},asetpts=PTS-STARTPTS[b0{k}]")
+        if fast_len > 0.01:
+            f.append(f"[a1{k}]atrim={num(src_fast_start)}:{num(src_slow_start)},asetpts=PTS-STARTPTS,"
+                     f"atempo={num(RAMP['speed'])}[b1{k}]")
+        else:
+            f.append(f"[a1{k}]anullsink")
+            f.append(f"anullsrc=r={SR}:cl=stereo,atrim=0:0.001[b1{k}]")
         if slow:      # slowed part: drop the clip audio, the music carries it
-            f.append(f"[sa{k}]anullsink")
-            f.append(f"[naa{k}]apad,atrim=0:{num(t_slot)},asetpts=PTS-STARTPTS,"
+            f.append(f"[a2{k}]anullsink")
+            f.append(f"[b0{k}][b1{k}]concat=n=2:v=0:a=1,apad,atrim=0:{num(t_slot)},asetpts=PTS-STARTPTS,"
                      f"afade=t=out:st={num(max(0, slow_out_start - 0.05))}:d=0.05[ma{k}]")
         else:
-            f.append(f"[sa{k}]atrim={num(src_slow_start)}:{num(src_slow_end)},asetpts=PTS-STARTPTS[saa{k}]")
-            f.append(f"[naa{k}][saa{k}]concat=n=2:v=0:a=1,apad,atrim=0:{num(t_slot)},"
+            f.append(f"[a2{k}]atrim={num(src_slow_start)}:{num(src_slow_end)},asetpts=PTS-STARTPTS[b2{k}]")
+            f.append(f"[b0{k}][b1{k}][b2{k}]concat=n=3:v=0:a=1,apad,atrim=0:{num(t_slot)},"
                      f"asetpts=PTS-STARTPTS[ma{k}]")
     else:
         f.append(f"anullsrc=r={SR}:cl=stereo,atrim=0:{num(t_slot)}[ma{k}]")
     used_after = src_slow_end - src_slow_start
     needed_after = (t_slot - slow_out_start) * f_slow
-    return f, {"actual_goal": actual_goal, "src_start": src_norm_start,
-               "normal_until": slow_out_start if slow else t_slot,
+    return f, {"actual_goal": actual_goal, "src_start": src_norm_start, "moments": moments,
+               "normal_until": fast_out_start if slow else t_slot, "to_out": to_out,
                "held": max(0.0, needed_after - used_after) if not slow else 0.0}
 
 
-def audio_mix(clip_label, music_idx, total, opts):
-    """[clip_label] + music input -> [aout]."""
+def impact_sound():
+    """A short bass hit with a whoosh on top, made once (no sound files are shipped)."""
+    path = os.path.join(_work_root(), "impact-v1.wav")
+    if os.path.exists(path):
+        return path
+    import wave
+    n = int(0.9 * SR)
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(7)
+    boom = np.sin(2 * np.pi * np.cumsum(42 + 90 * np.exp(-t / 0.05)) / SR) * np.exp(-t / 0.32)
+    hiss = rng.standard_normal(n) * np.exp(-t / 0.06)
+    hiss = np.convolve(hiss, np.ones(6) / 6, mode="same") - np.convolve(hiss, np.ones(60) / 60, mode="same")
+    x = 0.9 * boom + 0.35 * hiss
+    x = np.tanh(1.6 * x) / np.tanh(1.6)
+    x[: int(0.003 * SR)] *= np.linspace(0, 1, int(0.003 * SR))
+    pcm = (np.clip(x, -1, 1) * 30000).astype("<i2")
+    tmp = path + ".tmp"
+    with wave.open(tmp, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+    os.replace(tmp, path)
+    return path
+
+
+def bleep_spans(words, total, pad=0.04):
+    """[(start, end)] output-time spans of the swear words (words carry "swear": True)."""
+    spans = []
+    for w in words:
+        if w.get("swear") and w["t1"] > 0 and w["t0"] < total:
+            a, b = max(0.0, w["t0"] - pad), min(total, w["t1"] + pad)
+            if spans and a <= spans[-1][1]:
+                spans[-1] = (spans[-1][0], max(spans[-1][1], b))
+            else:
+                spans.append((a, b))
+    return spans[:80]
+
+
+def audio_mix(clip_label, music_idx, total, opts, hits=(), hit_idx=None, bleeps=()):
+    """[clip_label] + music input -> [aout]. hits: output times for the impact sound (input
+    hit_idx); bleeps: [(start, end)] where the game + mic audio is replaced by a beep."""
     cv, mv = opts.get("clip_volume", 0.5), opts.get("music_volume", 1.0)
-    f = [f"[{clip_label}]volume={num(cv)}[ca]"]
-    if music_idx is None:
-        f.append("[ca]anull[mix]")
-    else:
+    f = []
+    src = clip_label
+    if bleeps:
+        cond = "+".join(f"between(t,{num(a)},{num(b)})" for a, b in bleeps)
+        f.append(f"[{src}]volume='if({cond},0,1)':eval=frame[clb]")
+        f.append(f"sine=f=1000:r={SR},aformat=channel_layouts=stereo,atrim=0:{num(total)},"
+                 f"volume='0.28*min(1,{cond})':eval=frame[beep]")
+        f.append("[clb][beep]amix=inputs=2:duration=first:normalize=0[clbp]")
+        src = "clbp"
+    f.append(f"[{src}]volume={num(cv)}[cav]")
+    layers = ["[cav]"]
+    hits = [h for h in hits if 0 <= h < total - 0.05]
+    if hits and hit_idx is not None:
+        f.append(f"[{hit_idx}:a]aresample={SR},aformat=channel_layouts=stereo,asplit={len(hits)}"
+                 + "".join(f"[h{i}]" for i in range(len(hits))))
+        for i, h in enumerate(hits):
+            ms = int(round(max(0.0, h - 0.02) * 1000))
+            f.append(f"[h{i}]adelay={ms}|{ms},volume=0.8[hd{i}]")
+            layers.append(f"[hd{i}]")
+    if music_idx is not None:
         fo = min(1.5, total / 3)
         f.append(f"[{music_idx}:a]aresample={SR},aformat=channel_layouts=stereo,"
                  f"atrim=0:{num(total)},asetpts=PTS-STARTPTS,volume={num(mv)},"
                  f"afade=t=in:d=0.02,afade=t=out:st={num(total - fo)}:d={num(fo)}[mus]")
-        f.append("[ca][mus]amix=inputs=2:duration=longest:normalize=0[mix]")
-    f.append(f"[mix]loudnorm=I=-14:TP=-1.5:LRA=11,aresample={SR},atrim=0:{num(total)}[aout]")
+        layers.append("[mus]")
+    if len(layers) == 1:
+        f.append("[cav]anull[mix]")
+    else:
+        f.append("".join(layers) + f"amix=inputs={len(layers)}:duration=first:normalize=0[mix]")
+    f.append(f"[mix]apad,atrim=0:{num(total)},loudnorm=I=-14:TP=-1.5:LRA=11,aresample={SR},"
+             f"atrim=0:{num(total)}[aout]")
     return f
+
+
+def expand_moments(clips, gap=1.5):
+    """A clip with several moments becomes several clips (one montage slot each), split halfway
+    between moments. Moments closer than `gap` stay together (the later ones as extras).
+    Each result carries "_from": the index of the clip it came from."""
+    out = []
+    for i, c in enumerate(clips):
+        _, _, a, b = effective(c)
+        ms = sorted({round(float(t), 3) for t in [c["goal"]] + list(c.get("extra") or []) if a <= t <= b})
+        groups = []
+        for t in ms:
+            if groups and t - groups[-1][-1] < gap:
+                groups[-1].append(t)
+            else:
+                groups.append([t])
+        if len(groups) <= 1:
+            out.append(dict(c, extra=[t for t in ms if abs(t - c["goal"]) > 1e-3], _from=c.get("_from", i)))
+            continue
+        for j, g in enumerate(groups):
+            lo = a if j == 0 else (groups[j - 1][-1] + g[0]) / 2
+            hi = b if j == len(groups) - 1 else (g[-1] + groups[j + 1][0]) / 2
+            main = c["goal"] if any(abs(t - c["goal"]) < 1e-3 for t in g) else g[0]
+            out.append(dict(c, goal=main, extra=[t for t in g if abs(t - main) > 1e-3], trim_in=lo, trim_out=hi,
+                            label=c.get("label") if main == c["goal"] else "", _from=c.get("_from", i)))
+    return out
 
 
 # ------------------------------------------------------------------ trimming
@@ -359,7 +544,11 @@ def plan_montage(clips, song, opts):
     """clips: [{path, info, goal, slow, trim_in, trim_out}], song: beats.analyse() result.
 
     Each clip gets a slot of N beats; its goal lands on a beat (normally beat 5, moved
-    when the clip has too little footage before/after), slot 1's goal on the drop."""
+    when the clip has too little footage before/after), slot 1's goal on the drop.
+    A clip with several moments gets a slot per moment (see expand_moments); each slot
+    says which clip it came from ("clip")."""
+    given = len(clips)
+    clips = expand_moments(clips)
     beats = song["beats"]
     N = int(opts.get("beats_per_clip", 8))
     gb = min(MONTAGE["goal_beat"], N - 1)
@@ -373,7 +562,8 @@ def plan_montage(clips, song, opts):
     outro = MONTAGE["outro_beats"]
     if first + N * n + outro >= len(beats):
         fit = max(0, (len(beats) - 1 - outro - first) // N)
-        raise PlanError(f"The song is too short after the drop for {n} clips at {N} beats each.",
+        what = "clips" if n == given else "moments"
+        raise PlanError(f"The song is too short after the drop for {n} {what} at {N} beats each.",
                         _too_short_fixes(beats, song, first, n, N, outro, fit))
     slots = []
     for k, c in enumerate(clips):
@@ -404,7 +594,8 @@ def plan_montage(clips, song, opts):
         if not c.get("slow") and t_slot - t_goal > info["duration"] - goal + 0.05:
             notes.append("clip ends before the cut, last frame is held")
         slots.append({"start": round(beats[s] - beats[first], 3), "length": round(t_slot, 3),
-                      "goal_at": round(t_goal, 3), "goal_beat": k_gb + 1, "notes": notes})
+                      "goal_at": round(t_goal, 3), "goal_beat": k_gb + 1, "notes": notes,
+                      "clip": c.get("_from", k)})
     music_start = beats[first]
     total = beats[first + N * n + outro] - music_start
     bt = (beats[-1] - beats[0]) / (len(beats) - 1)
@@ -597,7 +788,8 @@ def clip_words(c, a=None):
     """Caption words for a clip in trimmed-clip time."""
     if a is None:
         _, _, a, _ = effective(c)
-    return [{"t0": w["t0"] - a, "t1": w["t1"] - a, "text": w["text"]} for w in (c.get("words") or [])]
+    return [{"t0": w["t0"] - a, "t1": w["t1"] - a, "text": w["text"], "swear": bool(w.get("swear"))}
+            for w in (c.get("words") or [])]
 
 
 # ------------------------------------------------------------------ rendering
@@ -718,25 +910,28 @@ def render_montage(clips, song_path, song, opts, out, progress, should_cancel):
     """The montage. Each clip's segment (the heavy part: zoom, shake, grade) is rendered in its
     own ffmpeg process, several at once, then one quick pass joins them with the music, text
     and watermark. One big filter graph would keep a single core busy and the rest idle."""
+    clips = expand_moments(clips)
     plan = plan_montage(clips, song, opts)
     style = look_of(opts)
     layout = opts.get("layout", "zoom")
     cv = canvas(opts)
-    goals, words, segs = [], [], []
+    goals, words, segs, hits, said = [], [], [], [], []
     for k, (c, slot) in enumerate(zip(clips, plan["slots"])):
         info, goal, a, _ = effective(c)
         sf, meta = segment_filters(0, info, goal, slot["length"], slot["goal_at"], style, layout,
                                    slow=bool(c.get("slow")), beat=plan["beat"], beat_phase=0.0,
-                                   cut_fx=True, cv=cv)
+                                   cut_fx=True, cv=cv, fx=opts, extra=[t - a for t in c.get("extra") or []],
+                                   facecam=opts.get("facecam"))
         segs.append((clip_input(c), sf, slot["length"]))
         goals.append((slot["start"] + meta["actual_goal"], c.get("label")))
-        if opts.get("captions"):
-            src0, keep = meta["src_start"], meta["normal_until"]
-            for w in clip_words(c, a):
-                t0 = w["t0"] - src0
-                if 0 <= t0 and w["t1"] - src0 <= keep + 0.05:
-                    words.append({"t0": slot["start"] + t0, "t1": slot["start"] + w["t1"] - src0,
-                                  "text": w["text"]})
+        hits += [slot["start"] + t for t in meta["moments"]]
+        src0, keep = meta["src_start"], meta["normal_until"]
+        for w in clip_words(c, a):
+            t0 = w["t0"] - src0
+            if 0 <= t0 and w["t1"] - src0 <= keep + 0.05:
+                said.append(dict(w, t0=slot["start"] + t0, t1=slot["start"] + w["t1"] - src0))
+    if opts.get("captions"):
+        words = said
     n = len(clips)
     seg_dir = tempfile.mkdtemp(prefix="segments-", dir=_work_root())
     try:
@@ -746,7 +941,12 @@ def render_montage(clips, song_path, song, opts, out, progress, should_cancel):
             inputs += ["-i", p]
         f.append("".join(f"[{k}:v][{k}:a]" for k in range(n)) + f"concat=n={n}:v=1:a=1[vcat][clipa]")
         inputs += ["-ss", num(plan["music_start"]), "-i", os.path.abspath(song_path)]
-        f += audio_mix("clipa", n, plan["total"], opts)
+        hit_idx = None
+        if opts.get("impact_sound") and hits:
+            inputs += ["-i", impact_sound()]
+            hit_idx = n + 1
+        bleeps = bleep_spans(said, plan["total"]) if opts.get("bleep") else []
+        f += audio_mix("clipa", n, plan["total"], opts, hits if hit_idx else (), hit_idx, bleeps)
         ass = finish_video(f, "vcat", inputs, opts, cv, plan["total"], goals, words)
         result = _render(inputs, f, plan["total"], out, opts, lambda x: progress(0.85 + 0.15 * x),
                          should_cancel, ass)
@@ -793,10 +993,10 @@ def _render_segments(segs, folder, cv, progress, should_cancel):
 
 
 def render_single(clip, song_path, song, opts, out, progress, should_cancel):
-    """One clip as its own Short: full clip, goal effects, the song's drop on the goal."""
+    """One clip as its own Short: full clip, effects on every moment, the song's drop on the goal."""
     style = look_of(opts)
     cv = canvas(opts)
-    info, goal, _, _ = effective(clip)
+    info, goal, a, _ = effective(clip)
     total = info["duration"]
     inputs = clip_input(clip)
     music_idx, beat, phase = None, None, 0.0
@@ -809,9 +1009,16 @@ def render_single(clip, song_path, song, opts, out, progress, should_cancel):
         inputs += ["-ss", num(music_start), "-i", os.path.abspath(song_path)]
         music_idx = 1
     sf, meta = segment_filters(0, info, goal, total, goal, style, opts.get("layout", "zoom"),
-                               beat=beat, beat_phase=phase, cut_fx=False, cv=cv)
-    f = sf + audio_mix("ma0", music_idx, total, opts)
-    words = [w for w in clip_words(clip) if w["t0"] >= 0] if opts.get("captions") else []
+                               beat=beat, beat_phase=phase, cut_fx=False, cv=cv, fx=opts,
+                               extra=[t - a for t in clip.get("extra") or []], facecam=opts.get("facecam"))
+    hit_idx = None
+    if opts.get("impact_sound"):
+        inputs += ["-i", impact_sound()]
+        hit_idx = 2 if music_idx is not None else 1
+    said = [w for w in clip_words(clip) if w["t0"] >= 0]
+    bleeps = bleep_spans(said, total) if opts.get("bleep") else []
+    f = sf + audio_mix("ma0", music_idx, total, opts, meta["moments"] if hit_idx else (), hit_idx, bleeps)
+    words = said if opts.get("captions") else []
     ass = finish_video(f, "mv0", inputs, opts, cv, total, [(meta["actual_goal"], clip.get("label"))], words)
     return _render(inputs, f, total, out, opts, progress, should_cancel, ass)
 
@@ -828,14 +1035,17 @@ def render_enhanced(clip, opts, out, progress, should_cancel):
     info, goal, _, _ = effective(clip)
     total = info["duration"]
     inputs = clip_input(clip)
-    f = layout_filter("0:v", "lay", info, opts.get("layout", "zoom"), cv)
-    f.append(f"[lay]{ENHANCE['denoise']},{grade_filter(style['grade'])},fps={cv.fps},setsar=1[enh]")
+    f = [f"[0:v]{ENHANCE['denoise']},fps={cv.fps},setsar=1[src]"]
+    f += compose_filters("src", "enh", info, opts.get("layout", "zoom"), grade_filter(style["grade"]), cv,
+                         opts.get("facecam"))
+    said = [w for w in clip_words(clip) if w["t0"] >= 0]
+    bleeps = bleep_spans(said, total) if opts.get("bleep") else []
     if info["has_audio"]:
-        f.append(f"[0:a]aresample={SR},aformat=channel_layouts=stereo,"
-                 f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample={SR},atrim=0:{num(total)}[aout]")
+        f.append(f"[0:a]aresample={SR},aformat=channel_layouts=stereo,atrim=0:{num(total)},asetpts=PTS-STARTPTS[ea]")
+        f += audio_mix("ea", None, total, dict(opts, clip_volume=1.0), bleeps=bleeps)
     else:
         f.append(f"anullsrc=r={SR}:cl=stereo,atrim=0:{num(total)}[aout]")
-    words = [w for w in clip_words(clip) if w["t0"] >= 0] if opts.get("captions") else []
+    words = said if opts.get("captions") else []
     ass = finish_video(f, "enh", inputs, opts, cv, total, [(goal, clip.get("label"))], words)
     return _render(inputs, f, total, out, opts, progress, should_cancel, ass)
 
