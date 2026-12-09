@@ -176,6 +176,11 @@ button.chip { border: 0; cursor: pointer; }
 .region > span { position: absolute; left: 0; top: 0; font-size: 10.5px; font-weight: 800; background: #ffd24a; color: #1a1200;
   padding: 1px 6px; border-radius: 0 0 5px 0; white-space: nowrap; pointer-events: none; }
 .region > i { position: absolute; right: -8px; bottom: -8px; width: 15px; height: 15px; border-radius: 4px; background: #ffd24a; cursor: nwse-resize; }
+.fc-panel { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 14px; align-items: center; margin-top: 10px; max-width: 420px; }
+.fc-panel canvas { width: 96px; height: 171px; border-radius: 8px; background: #000; display: block; box-shadow: 0 0 0 1px var(--line-strong); }
+.fc-panel .fc-l { font-size: 12.5px; font-weight: 650; margin-bottom: 2px; }
+.fc-panel .ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -2px; }
+.fc-panel input[type=range] { width: 100%; }
 .region.feed { border-color: #ff6b8a; background: rgba(255,107,138,.14); }
 .region.feed > span, .region.feed > i { background: #ff6b8a; color: #fff; }
 .gamebar { display: flex; gap: 8px; align-items: center; margin: -2px 0 10px; }
@@ -354,7 +359,20 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
           <div><div class="player" id="player"><video id="video" playsinline preload="auto"></video>
             <div class="region hidden" id="cam-region" data-key="facecam"><span>Webcam</span><i></i></div>
             <div class="region feed hidden" id="feed-region" data-key="feed_region"><span>Kill feed</span><i></i></div></div>
-            <div class="muted small hidden" id="region-hint" style="margin-top:8px;max-width:270px"></div></div>
+            <div class="muted small hidden" id="region-hint" style="margin-top:8px;max-width:270px"></div>
+            <div class="fc-panel hidden" id="fc-panel">
+              <div><canvas id="fc-canvas" width="216" height="384" aria-label="How the facecam layout will look"></canvas>
+                <div class="muted small" style="text-align:center;margin-top:4px">How it'll look</div></div>
+              <div style="display:grid;gap:12px">
+                <div><label class="fc-l" for="fc-size">Webcam size</label>
+                  <input type="range" id="fc-size" min="15" max="45" step="1">
+                  <div class="ends"><span>Small</span><span>Big</span></div></div>
+                <div><label class="fc-l" for="fc-zoom">Game</label>
+                  <input type="range" id="fc-zoom" min="0" max="100" step="1">
+                  <div class="ends"><span>Whole screen</span><span>Zoomed in</span></div></div>
+                <button class="sm ghost" id="fc-reset" style="justify-self:start">Reset</button>
+              </div>
+            </div></div>
           <div>
             <div class="row" style="justify-content:space-between">
               <div><div class="muted small"><span data-word="Goal"></span> at</div><div class="big-time" id="goal-time">0.00s</div></div>
@@ -538,7 +556,7 @@ const DEFAULT_OPTS = { mode: "montage", style: "rocket-league", layout: "zoom", 
   clip_volume: 0.5, music_volume: 1.0, quality: "high", platform: "all", title: "", captions: false,
   caption_clean: true, watermark_text: "", watermark_image: null, watermark_pos: "top-left",
   game: "rocket-league", moment_fx: true, punch_in: false, impact_sound: false, speed_ramp: false, bleep: false,
-  facecam: null, detect_feed: false, detect_voice: false, feed_region: null };
+  facecam: null, facecam_size: 0.25, game_zoom: 0.35, detect_feed: false, detect_voice: false, feed_region: null };
 const S = {
   clips: [],            // {id, name, path, info, goal, confidence, goal_source, thumb, video, slow, trim_in, trim_out, label}
   sel: null, song: null, drop: null,
@@ -1006,7 +1024,7 @@ function syncOptions() {
   S.renderLabel = montage ? "Render montage" : enhance ? `Enhance ${n} clip${pl}` : `Render ${n} Short${pl}`;
   if (!montage) { $("#plan-wrap").classList.add("hidden"); $("#plan-error").classList.add("hidden"); }
   $("#facecam-note").classList.toggle("hidden", S.opts.layout !== "facecam");
-  $("#facecam-note").textContent = "Your webcam goes on top and the game below. Drag the yellow box on a 16:9 clip to fit your cam.";
+  $("#facecam-note").textContent = "Your webcam goes on top and the game below. Under the clip: drag the yellow box over your cam, and set the cam size and how much of the game shows.";
   syncFlags(); syncRegions();
   updateRenderButton();
 }
@@ -1083,6 +1101,7 @@ async function pollCaptions() {
 
 // ------------------------------------------------------------------ games and finding moments
 const FACECAM_DEFAULT = [0.015, 0.03, 0.26, 0.3];
+const FC_SIZE = 0.25, FC_ZOOM = 0.35;      // same defaults as engine.FACECAM
 const FEED_DEFAULT = [0.68, 0.06, 0.31, 0.22];
 function gameOf() {
   return (S.info && S.info.games && S.info.games[S.opts.game]) ||
@@ -1186,7 +1205,45 @@ function syncRegions() {
     : cam ? "Drag the yellow box over your webcam; it's cut out and put on top. Drag its corner to resize."
     : feed ? "The pink box is where new kills are looked for. Drag to move, corner to resize." : "";
   $("#region-hint").textContent = hint; $("#region-hint").classList.toggle("hidden", !hint);
+  $("#fc-panel").classList.toggle("hidden", !cam);
+  if (cam) {
+    $("#fc-size").value = Math.round(100 * (S.opts.facecam_size ?? FC_SIZE));
+    $("#fc-zoom").value = Math.round(100 * (S.opts.game_zoom ?? FC_ZOOM));
+    drawFacecam();
+  }
 }
+// a live, small copy of the facecam layout the render makes (engine.facecam_geometry)
+function drawFacecam() {
+  const cv = $("#fc-canvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh || $("#fc-panel").classList.contains("hidden")) return;
+  const [bx, by, bw, bh] = regionOf("facecam");
+  const ch = Math.round((S.opts.facecam_size ?? FC_SIZE) * H), gh = H - ch, ar = vw / vh;
+  const fillW = Math.max(W, gh * ar), gw = W + (S.opts.game_zoom ?? FC_ZOOM) * (fillW - W), gsh = gw / ar;
+  ctx.clearRect(0, 0, W, H);
+  // webcam: the box, cut to the strip's shape
+  let sx = bx * vw, sy = by * vh, sw = bw * vw, sh = bh * vh;
+  if (sw / sh > W / ch) { const nw = sh * W / ch; sx += (sw - nw) / 2; sw = nw; } else { const nh = sw * ch / W; sy += (sh - nh) / 2; sh = nh; }
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, W, ch);
+  // game: blurred fill behind, the picture centred on top
+  ctx.save(); ctx.beginPath(); ctx.rect(0, ch, W, gh); ctx.clip();
+  const bwid = Math.max(W, gh * ar);
+  ctx.filter = "blur(8px) brightness(0.88)";
+  ctx.drawImage(video, (W - bwid) / 2, ch + (gh - bwid / ar) / 2, bwid, bwid / ar);
+  ctx.filter = "none";
+  ctx.drawImage(video, (W - gw) / 2, ch + (gh - gsh) / 2, gw, gsh);
+  ctx.restore();
+}
+["seeked", "loadeddata", "timeupdate"].forEach((ev) => video.addEventListener(ev, drawFacecam));
+video.addEventListener("play", function loop() { drawFacecam(); if (!video.paused && !video.ended) requestAnimationFrame(loop); });
+[["#fc-size", "facecam_size"], ["#fc-zoom", "game_zoom"]].forEach(([sel, key]) => {
+  $(sel).addEventListener("input", (e) => { checkpoint("fc-" + key); S.opts[key] = Number(e.target.value) / 100; drawFacecam(); });
+  $(sel).addEventListener("change", () => { saveLast(); });
+});
+$("#fc-reset").addEventListener("click", () => {
+  checkpoint(); S.opts.facecam_size = FC_SIZE; S.opts.game_zoom = FC_ZOOM; S.opts.facecam = FACECAM_DEFAULT.slice();
+  syncRegions(); saveLast();
+});
 video.addEventListener("loadedmetadata", syncRegions);
 window.addEventListener("resize", syncRegions);
 $$(".region").forEach((el) => {

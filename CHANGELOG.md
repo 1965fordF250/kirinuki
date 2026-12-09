@@ -18,6 +18,8 @@ Made for more games, and for clips with more than one big moment.
 
 **Layout and effects** (each can be turned on and off)
 - **Facecam on top:** draw a box around your webcam once; it goes on top, the game below.
+  Set the webcam's size and how much of the game shows (the whole screen, zoomed in, or
+  anything between), with a live preview under the clip.
 - **Punch-in** on each moment, a **speed ramp** into slow-mo, an **impact sound**, and
   **bleeped swearing** (on your computer, with the captions' speech model).
 - Zoom, flash and shake on the moment can now be turned off.

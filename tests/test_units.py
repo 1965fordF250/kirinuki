@@ -145,3 +145,14 @@ def test_every_game_pack_is_complete():
         if g["feed"]:
             x, y, w, h = g["feed"]
             assert 0 <= x and x + w <= 1.001 and 0 <= y and y + h <= 1.001
+
+
+def test_facecam_geometry():
+    info = {"width": 1920, "height": 1080, "vertical": False}
+    whole = engine.facecam_geometry({"size": 0.25, "zoom": 0.0}, info)
+    assert whole == (480, 1440, 1080, 608)          # the whole 16:9 game at full width
+    full = engine.facecam_geometry({"size": 0.25, "zoom": 1.0}, info)
+    assert full[3] == 1440 and full[2] >= 2560       # fills the game area, sides cut off
+    fc = engine.facecam_setup({"facecam": [0, 0, 0.3, 0.3], "facecam_size": 0.9, "game_zoom": -1})
+    assert fc["size"] == engine.FACECAM_SIZE[1] and fc["zoom"] == 0.0
+    assert engine.facecam_setup({"facecam": None}) is None

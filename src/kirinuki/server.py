@@ -178,6 +178,13 @@ def _detect_opts(body):
     return {"game": gid, "feed": feed, "voice": bool(o.get("voice"))}
 
 
+def _frac(v, default):
+    try:
+        return max(0.0, min(1.0, float(v)))
+    except (TypeError, ValueError):
+        return default
+
+
 def _box(v):
     """A [x, y, w, h] box in fractions of the frame, or None."""
     try:
@@ -425,6 +432,8 @@ def _opts(body):
            "watermark_pos": pos, "captions": bool(o.get("captions")),
            "caption_clean": o.get("caption_clean", True) is not False,
            "game": o.get("game") if o.get("game") in games.GAMES else games.DEFAULT, "facecam": facecam,
+           "facecam_size": _frac(o.get("facecam_size"), engine.FACECAM["size"]),
+           "game_zoom": _frac(o.get("game_zoom"), engine.FACECAM["zoom"]),
            "moment_fx": o.get("moment_fx", True) is not False, "punch_in": bool(o.get("punch_in")),
            "speed_ramp": bool(o.get("speed_ramp")), "impact_sound": bool(o.get("impact_sound")),
            "bleep": bool(o.get("bleep")),

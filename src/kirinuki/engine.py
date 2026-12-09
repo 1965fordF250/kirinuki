@@ -250,15 +250,33 @@ def grade_filter(g):
 
 RAMP = {"speed": 1.6, "src": 1.6}          # speed ramp: 1.6 s of footage at 1.6x into the slow-mo
 PUNCH = {"amount": 0.22, "rise": 0.45, "hold": 1.1, "decay": 0.35}
-FACECAM_SHARE = (0.26, 0.42)               # the webcam strip's height, as a share of the frame
+FACECAM = {"size": 0.25, "zoom": 0.35}      # defaults: webcam strip height (share of the frame), game zoom
+FACECAM_SIZE = (0.15, 0.45)
 
 
-def facecam_height(box, info, cv=FULL):
-    """Height of the webcam strip on top: the box's own shape at full width, within limits."""
-    bw, bh = box[2] * info["width"], box[3] * info["height"]
-    h = cv.w * bh / max(1.0, bw)
-    h = max(FACECAM_SHARE[0] * cv.h, min(FACECAM_SHARE[1] * cv.h, h))
-    return int(round(h / 2)) * 2
+def facecam_setup(opts):
+    """The facecam layout settings from the render options: {"box", "size", "zoom"}, or None.
+    size: the webcam strip's height as a share of the frame. zoom: 0 shows the whole game screen
+    (blurred above and below), 1 fills the game area (cutting off the sides)."""
+    box = opts.get("facecam")
+    if not box:
+        return None
+    size = float(opts.get("facecam_size") if opts.get("facecam_size") is not None else FACECAM["size"])
+    zoom = float(opts.get("game_zoom") if opts.get("game_zoom") is not None else FACECAM["zoom"])
+    return {"box": list(box), "size": max(FACECAM_SIZE[0], min(FACECAM_SIZE[1], size)),
+            "zoom": max(0.0, min(1.0, zoom))}
+
+
+def facecam_geometry(fc, info, cv=FULL):
+    """Pixel sizes of the facecam layout: cam strip height, game area height, and the game
+    picture's scaled width and height inside its area (centred, cropped to the area)."""
+    ch = int(round(fc["size"] * cv.h / 2)) * 2
+    gh = cv.h - ch
+    ar = info["width"] / max(1, info["height"])
+    fill_w = max(cv.w, gh * ar)
+    gw = cv.w + fc["zoom"] * (fill_w - cv.w)
+    gw = int(round(gw / 2)) * 2
+    return ch, gh, gw, int(round(gw / ar / 2)) * 2
 
 
 def compose_filters(src, dst, info, layout, grade, cv=FULL, facecam=None, effects=None):
@@ -268,15 +286,18 @@ def compose_filters(src, dst, info, layout, grade, cv=FULL, facecam=None, effect
     w, h = cv.w, cv.h
     f = []
     if layout == "facecam" and facecam and not info["vertical"]:
-        x, y, bw, bh = facecam
-        ch = facecam_height(facecam, info, cv)
-        gh = h - ch
-        f.append(f"[{src}]split=2[{dst}g0][{dst}c0]")
+        if isinstance(facecam, (list, tuple)):
+            facecam = facecam_setup({"facecam": facecam})
+        x, y, bw, bh = facecam["box"]
+        ch, gh, gw, gsh = facecam_geometry(facecam, info, cv)
+        f.append(f"[{src}]split=3[{dst}g0][{dst}b0][{dst}c0]")
         f.append(f"[{dst}c0]crop=iw*{num(bw)}:ih*{num(bh)}:iw*{num(x)}:ih*{num(y)},"
                  f"scale={w}:{ch}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{ch},setsar=1,"
                  f"{grade}[{dst}c]")
-        f.append(f"[{dst}g0]scale={w}:{gh}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{gh},"
-                 f"setsar=1,{grade}[{dst}g1]")
+        f.append(f"[{dst}b0]scale={w}:{gh}:force_original_aspect_ratio=increase:flags=fast_bilinear,crop={w}:{gh},"
+                 f"gblur=sigma={num(40 * cv.s)},eq=brightness=-0.12:saturation=1.2,setsar=1[{dst}bg]")
+        f.append(f"[{dst}g0]scale={gw}:{gsh}:flags=lanczos,crop={min(gw, w)}:{min(gsh, gh)},setsar=1[{dst}gp]")
+        f.append(f"[{dst}bg][{dst}gp]overlay=(W-w)/2:(H-h)/2,{grade}[{dst}g1]")
         f.append(f"[{dst}g1]{effects(w, gh) if effects else 'null'}[{dst}g]")
         f.append(f"[{dst}c][{dst}g]vstack=inputs=2,format=yuv420p,setsar=1[{dst}]")
         return f
@@ -921,7 +942,7 @@ def render_montage(clips, song_path, song, opts, out, progress, should_cancel):
         sf, meta = segment_filters(0, info, goal, slot["length"], slot["goal_at"], style, layout,
                                    slow=bool(c.get("slow")), beat=plan["beat"], beat_phase=0.0,
                                    cut_fx=True, cv=cv, fx=opts, extra=[t - a for t in c.get("extra") or []],
-                                   facecam=opts.get("facecam"))
+                                   facecam=facecam_setup(opts))
         segs.append((clip_input(c), sf, slot["length"]))
         goals.append((slot["start"] + meta["actual_goal"], c.get("label")))
         hits += [slot["start"] + t for t in meta["moments"]]
@@ -1010,7 +1031,7 @@ def render_single(clip, song_path, song, opts, out, progress, should_cancel):
         music_idx = 1
     sf, meta = segment_filters(0, info, goal, total, goal, style, opts.get("layout", "zoom"),
                                beat=beat, beat_phase=phase, cut_fx=False, cv=cv, fx=opts,
-                               extra=[t - a for t in clip.get("extra") or []], facecam=opts.get("facecam"))
+                               extra=[t - a for t in clip.get("extra") or []], facecam=facecam_setup(opts))
     hit_idx = None
     if opts.get("impact_sound"):
         inputs += ["-i", impact_sound()]
@@ -1037,7 +1058,7 @@ def render_enhanced(clip, opts, out, progress, should_cancel):
     inputs = clip_input(clip)
     f = [f"[0:v]{ENHANCE['denoise']},fps={cv.fps},setsar=1[src]"]
     f += compose_filters("src", "enh", info, opts.get("layout", "zoom"), grade_filter(style["grade"]), cv,
-                         opts.get("facecam"))
+                         facecam_setup(opts))
     said = [w for w in clip_words(clip) if w["t0"] >= 0]
     bleeps = bleep_spans(said, total) if opts.get("bleep") else []
     if info["has_audio"]:
