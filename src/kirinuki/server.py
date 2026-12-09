@@ -940,6 +940,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {"url": url}
             if action == "disconnect":
                 youtube.disconnect()
+            if action == "verify":
+                return youtube.verify()
             if action == "upload":
                 path = _history_path_for(body)
                 uid = youtube.start_upload(path, body.get("title"), body.get("description"),

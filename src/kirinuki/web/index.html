@@ -1556,10 +1556,11 @@ async function pollUpdate(m) {
 $("#update").addEventListener("click", async () => { const u = await checkUpdate(false); if (u) showUpdate(u); });
 
 // ------------------------------------------------------------------ YouTube
-function renderYouTubeSetting(box) {
-  api("youtube").then((y) => {
+function renderYouTubeSetting(box, known) {
+  (known ? Promise.resolve(known) : api("youtube", { action: "verify" })).then((y) => {
     box.innerHTML = y.connected ? `<div class="row"><span class="small">Connected${y.channel ? ` to <b>${esc(y.channel)}</b>` : ""}.</span><button class="sm ghost" id="yt-off">Disconnect</button></div>`
-      : `<div class="row"><button class="sm" id="yt-on">Connect your channel…</button><span class="muted small">Opens Google's sign-in page.</span></div>`;
+      : `${y.expired ? `<div class="small" style="color:var(--warn);margin-bottom:6px">Your sign-in${y.channel ? ` to <b>${esc(y.channel)}</b>` : ""} has ended. Google signs you out of apps in testing after 7 days; connect again to keep uploading.</div>` : ""}
+        <div class="row"><button class="sm" id="yt-on">Connect your channel…</button><span class="muted small">Opens Google's sign-in page.</span></div>`;
     const on = $("#yt-on", box), off = $("#yt-off", box);
     if (on) on.addEventListener("click", async () => { await api("youtube", { action: "connect" }); toast("Finish signing in in your browser, then come back.", 6000); waitForYouTube(box); });
     if (off) off.addEventListener("click", async () => { await api("youtube", { action: "disconnect" }); renderYouTubeSetting(box); });
@@ -1568,12 +1569,19 @@ function renderYouTubeSetting(box) {
 function waitForYouTube(box, n = 0) {
   api("youtube").then((y) => { if (y.connected) { renderYouTubeSetting(box); toast("YouTube channel connected."); } else if (n < 150 && document.body.contains(box)) setTimeout(() => waitForYouTube(box, n + 1), 2000); });
 }
+function waitForUpload(m) {             // enable Upload once the user has connected (again)
+  const iv = setInterval(async () => {
+    if (!document.body.contains(m.el)) return clearInterval(iv);
+    const s = await api("youtube");
+    if (s.connected) { $("#yt-go", m.el).disabled = false; renderYouTubeSetting($("#yt-acct", m.el), s); clearInterval(iv); }
+  }, 2000);
+}
 async function uploadDialogFor(out) {
   const hist = await refreshHistoryCount();
   const h = hist.find((x) => x.out === out); if (h) uploadDialog(h); else toast("That video isn't in the render history.");
 }
 async function uploadDialog(h) {
-  const y = await api("youtube");
+  const y = await api("youtube", { action: "verify" });       // catches a sign-in Google has ended
   const m = openModal(head("Upload to YouTube") + `
     <div id="yt-acct" style="margin-bottom:10px"></div>
     <div class="opt"><label class="l" for="yt-title">Title</label><input type="text" id="yt-title" maxlength="100" value="${esc(h.label.replace(/\.[^.]+$/, ""))}"></div>
@@ -1583,8 +1591,8 @@ async function uploadDialog(h) {
     <p class="muted small">Tip: upload as Private, check it in YouTube Studio, then make it public there.</p>
     <div id="yt-progress" class="hidden"><div class="bar"><div></div></div><div class="small muted" id="yt-msg" style="margin-top:6px"></div></div>
     <div class="foot" id="yt-foot"><button class="x">Cancel</button><button class="primary" id="yt-go" style="padding:8px 20px;font-size:14px" ${y.connected ? "" : "disabled"}>Upload</button></div>`);
-  renderYouTubeSetting($("#yt-acct", m.el));
-  if (!y.connected) { const iv = setInterval(async () => { if (!document.body.contains(m.el)) return clearInterval(iv); const s = await api("youtube"); if (s.connected) { $("#yt-go", m.el).disabled = false; clearInterval(iv); } }, 2000); }
+  renderYouTubeSetting($("#yt-acct", m.el), y);
+  if (!y.connected) waitForUpload(m);
   let priv = "private";
   $("#yt-priv", m.el).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; priv = b.dataset.v; $$("#yt-priv button", m.el).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
   $("#yt-go", m.el).addEventListener("click", async () => {
@@ -1596,7 +1604,11 @@ async function uploadDialog(h) {
         const s = await api("youtube"); const u = s.uploads[r.upload]; if (!u) return;
         $("#yt-progress .bar div", m.el).style.width = Math.round(u.progress * 100) + "%";
         if (u.state === "done") { $("#yt-msg", m.el).innerHTML = `Uploaded! ${u.url ? `<a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a>` : ""}`; chime(true); return; }
-        if (u.state === "failed") { $("#yt-msg", m.el).innerHTML = `<span style="color:var(--bad)">${esc(u.error)}</span>`; $("#yt-foot", m.el).classList.remove("hidden"); return; }
+        if (u.state === "failed") {
+          $("#yt-msg", m.el).innerHTML = `<span style="color:var(--bad)">${esc(u.error)}</span>`; $("#yt-foot", m.el).classList.remove("hidden");
+          if (!s.connected) { renderYouTubeSetting($("#yt-acct", m.el), s); $("#yt-go", m.el).disabled = true; waitForUpload(m); }
+          return;
+        }
         $("#yt-msg", m.el).textContent = `Uploading… ${Math.round(u.progress * 100)}%`;
         setTimeout(tick, 800);
       };

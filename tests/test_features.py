@@ -218,3 +218,37 @@ def test_youtube_metadata_adds_shorts_tag():
     m = youtube.metadata("My goal", "", ["rl", ""], "public")
     assert "#Shorts" in m["snippet"]["description"] and m["status"]["privacyStatus"] == "public"
     assert youtube.metadata("x", "", [], "bogus")["status"]["privacyStatus"] == "private"
+
+
+def test_youtube_expired_sign_in_is_forgotten(monkeypatch, tmp_path):
+    import io
+    import urllib.error
+    f = tmp_path / "client.json"
+    f.write_text(json.dumps({"installed": {"client_id": "abc", "client_secret": "s"}}))
+    monkeypatch.setenv("KIRINUKI_YOUTUBE_CLIENT", str(f))
+    youtube._save({"refresh_token": "old", "channel": "My Channel"})
+    youtube._token.update(access=None, expires=0)
+
+    def refused(url, fields):
+        raise urllib.error.HTTPError(url, 400, "Bad Request", {}, io.BytesIO(b'{"error": "invalid_grant"}'))
+
+    monkeypatch.setattr(youtube, "_post", refused)
+    st = youtube.verify()
+    assert not st["connected"] and st["expired"] and st["channel"] == "My Channel"
+    with pytest.raises(ValueError, match="Connect your channel again"):
+        youtube.access_token()
+
+
+def test_youtube_offline_keeps_sign_in(monkeypatch, tmp_path):
+    f = tmp_path / "client.json"
+    f.write_text(json.dumps({"installed": {"client_id": "abc", "client_secret": "s"}}))
+    monkeypatch.setenv("KIRINUKI_YOUTUBE_CLIENT", str(f))
+    youtube._save({"refresh_token": "ok"})
+    youtube._token.update(access=None, expires=0)
+
+    def offline(url, fields):
+        raise OSError("no network")
+
+    monkeypatch.setattr(youtube, "_post", offline)
+    st = youtube.verify()
+    assert st["connected"] and not st["expired"]

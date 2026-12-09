@@ -86,7 +86,31 @@ def _save(data):
 def status():
     acct = _load()
     return {"configured": configured(), "connected": bool(acct.get("refresh_token")),
+            "expired": bool(acct.get("expired")) and not acct.get("refresh_token"),
             "channel": acct.get("channel"), "uploads": {k: v for k, v in uploads.items()}}
+
+
+EXPIRED = ("Your YouTube sign-in has ended (Google ends sign-ins for apps in testing after "
+           "7 days). Connect your channel again.")
+
+
+def _expire():
+    """Google no longer accepts the saved sign-in: forget it, so the app asks to connect again."""
+    acct = _load()
+    _save({"channel": acct.get("channel"), "expired": True})
+    _token.update(access=None, expires=0)
+
+
+def verify():
+    """Check the saved sign-in still works (one token refresh). Offline counts as still connected."""
+    if _load().get("refresh_token"):
+        try:
+            access_token()
+        except ValueError:
+            pass                                 # _expire() already ran
+        except Exception as e:  # noqa: BLE001 - offline: can't tell, keep it
+            log.info("YouTube sign-in check skipped: %s", e)
+    return status()
 
 
 def _post(url, fields):
@@ -162,14 +186,15 @@ def access_token():
         return _token["access"]
     acct = _load()
     if not acct.get("refresh_token"):
-        raise ValueError("Connect your YouTube channel first.")
+        raise ValueError(EXPIRED if acct.get("expired") else "Connect your YouTube channel first.")
     cid, secret = client()
     try:
         tok = _post(TOKEN_URL, {"client_id": cid, "client_secret": secret or "",
                                 "refresh_token": acct["refresh_token"], "grant_type": "refresh_token"})
     except urllib.error.HTTPError as e:
-        if e.code in (400, 401):
-            raise ValueError("YouTube signed you out. Connect your channel again.") from e
+        if e.code in (400, 401):                 # invalid_grant: expired, revoked or password changed
+            _expire()
+            raise ValueError(EXPIRED) from e
         raise
     _token.update(access=tok["access_token"], expires=time.time() + int(tok.get("expires_in", 3000)) - 60)
     return _token["access"]
