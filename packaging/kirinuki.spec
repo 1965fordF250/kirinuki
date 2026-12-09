@@ -20,10 +20,34 @@ with open(os.path.join(ROOT, "src", "kirinuki", "__init__.py"), encoding="utf-8"
 if not os.path.isfile(os.path.join(TOOLS, "ffmpeg.exe" if IS_WIN else "ffmpeg")):
     raise SystemExit("build/tools is missing: run packaging/fetch_tools.py first")
 
+from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules  # noqa: E402
+
+# the captions engine (whisper.cpp) is imported lazily, so name it; its native libraries
+# sit next to the extension module and are collected explicitly
+WHISPER_IMPORTS = collect_submodules("pywhispercpp") + ["_pywhispercpp"]
+WHISPER_LIBS = collect_dynamic_libs("pywhispercpp")
+
+# Upload to YouTube: the release workflow passes the OAuth client in from repository secrets;
+# it is written into the app here and never committed.
+DATAS = [(os.path.join(ROOT, "src", "kirinuki", "web"), "web")]
+if os.environ.get("YOUTUBE_CLIENT_ID"):
+    import json
+    yt = os.path.join(ROOT, "build", "youtube_client.json")
+    os.makedirs(os.path.dirname(yt), exist_ok=True)
+    with open(yt, "w", encoding="utf-8") as fh:
+        json.dump({"installed": {"client_id": os.environ["YOUTUBE_CLIENT_ID"],
+                                 "client_secret": os.environ.get("YOUTUBE_CLIENT_SECRET", "")}}, fh)
+    DATAS.append((yt, "."))
+    print("YouTube upload: client included")
+else:
+    print("YouTube upload: no YOUTUBE_CLIENT_ID, upload buttons will be hidden")
+
 a = Analysis(  # noqa: F821
     [os.path.join(SPECPATH, "launcher.py")],  # noqa: F821
     pathex=[os.path.join(ROOT, "src")],
-    datas=[(os.path.join(ROOT, "src", "kirinuki", "web"), "web")],
+    binaries=WHISPER_LIBS,
+    hiddenimports=WHISPER_IMPORTS,
+    datas=DATAS,
     excludes=["tkinter", "_tkinter"] if IS_MAC else [],   # macOS uses native AppleScript dialogs
     noarchive=False,
 )
@@ -60,7 +84,7 @@ exe = EXE(  # noqa: F821
 )
 coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False)  # noqa: F821
 
-DIST = os.path.join(ROOT, "dist")
+DIST = DISTPATH  # noqa: F821 - provided by PyInstaller (--distpath, default ./dist)
 EXTRA_DOCS = [os.path.join(ROOT, f) for f in ("LICENSE", "THIRD_PARTY_NOTICES.md")]
 
 if IS_MAC:

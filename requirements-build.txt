@@ -3,3 +3,6 @@ numpy==2.5.5
 pyinstaller==6.22.3
 pillow==13.0.0
 pytest==9.2.0
+# captions (speech-to-text); 1.2.0 is the newest with an Intel-Mac wheel
+pywhispercpp==1.5.1; sys_platform != "darwin" or platform_machine == "arm64"
+pywhispercpp==1.2.0; sys_platform == "darwin" and platform_machine == "x86_64"

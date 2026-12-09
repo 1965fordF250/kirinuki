@@ -38,26 +38,39 @@ down and click **Open Anyway** next to the Kirinuki message.
 
 ## How to use it
 
-1. Open **Kirinuki**. It opens as a page in your web browser; nothing is uploaded.
-2. **Add clips…** and pick your clips. Drag to reorder them.
+1. Open **Kirinuki**. It opens as a page in your web browser (or its own window, see
+   Settings); nothing is uploaded. The first time, a short tour shows you around, and
+   **Try it with sample clips** loads three made-up clips and a song to play with.
+2. **Add clips…**, or drop video files anywhere on the window. Drag (or Alt+↑/↓) to reorder.
 3. Click each clip and check the **goal** marker. If it's off, scrub to the moment the ball
-   goes in (or the save touch) and press **Set goal here** or **G**. Clips with a ⚠ are the
-   ones the app was least sure about.
+   goes in and press **Set goal here** or **G**. **I** and **O** trim the clip's start and end.
+   Clips with a ⚠ are the ones the app was least sure about. Add **goal text** ("1v3 CLUTCH")
+   to pop up on the goal.
 4. **Choose song…**. The beat and the drop are found for you. Click the waveform to move the
-   drop, and **Hear the drop** to check it.
-5. Pick **Montage** or **One Short per clip**, the look, and how often to cut.
-6. Press **Render**. Use **Quick draft** to check timing fast, then **Final**.
+   drop (that picks which part of the song plays), and **Hear the drop** to check it.
+5. Pick **Montage**, **One Short per clip** or **Enhance only**, a **look** (or make your own),
+   where you're **posting**, and any **title**, **captions** or **channel name / logo**.
+6. Press **▶ Quick preview** (P) to see the edit in seconds, then **Render**. Renders queue
+   up, so you can keep editing; a sound and a notification tell you when they're done.
+
+Everything you've rendered is in **History**, with **Edit again** to bring back the edit
+behind it. **Project ▸ Save** keeps an edit as a `.kirinuki` file. Every change can be
+undone (⌘Z / Ctrl+Z). Press **?** for all keyboard shortcuts.
 
 The montage plan above the Render button shows each clip's slot and where its goal lands.
-If a clip has too little footage before or after its goal, its goal moves to another beat,
-and anything left to fix is listed under the plan.
+If the song is too short for your clips, one-click fixes are offered.
 
-**About music:** commercial songs can get Content ID claims on YouTube. Royalty-free music
-is the safe choice for monetized Shorts.
+**About music:** commercial songs can get Content ID claims on YouTube; Kirinuki warns you
+when a song looks like a released track. Royalty-free music is the safe choice for
+monetized Shorts.
+
+**Captions** are made on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+The speech model (60 MB) is downloaded the first time you turn captions on.
 
 ## Run from source
 
-Needs Python 3.9+ and FFmpeg.
+Needs Python 3.9+ and FFmpeg (a build with libass for text; the one `packaging/fetch_tools.py`
+downloads has it). Captions need `pip install pywhispercpp`.
 
 ```bash
 python3 -m pip install -r requirements.txt
@@ -82,13 +95,38 @@ pyinstaller --noconfirm --clean --distpath dist --workpath build/pyi packaging/k
 packaging/macos/make_dmg.sh 0.1.0 arm64
 ```
 
+### Updates
+
+The **Update** button reads this repository's newest published release (`UPDATE_REPO` in
+`src/kirinuki/__init__.py`), checks the download against `SHA256SUMS.txt`, installs it and
+reopens Kirinuki. Releases start as drafts; users only see an update once you click
+**Publish** on the draft.
+
+### YouTube upload
+
+Uploading needs an OAuth client of the **Desktop app** type from a Google Cloud project with
+the YouTube Data API v3 enabled. It is kept out of the source code:
+
+- **Release builds:** add the repository secrets `YOUTUBE_CLIENT_ID` and
+  `YOUTUBE_CLIENT_SECRET`; the build writes them into the app.
+- **From source:** save the downloaded JSON as `src/kirinuki/youtube_client.json` (git-ignored),
+  or point the `KIRINUKI_YOUTUBE_CLIENT` environment variable at it.
+
+Without one, the upload buttons are hidden. Until Google verifies the project and YouTube
+audits it, videos uploaded through it are locked to **private**, and the project's daily
+quota (10,000 units, about 6 uploads) is shared by everyone using the app.
+
 ## Project layout
 
 | Path | What it is |
 |---|---|
 | `src/kirinuki/engine.py` | Probing clips, goal detection, beat-synced planning, ffmpeg rendering |
 | `src/kirinuki/beats.py` | Tempo, beats and drop detection (numpy only) |
-| `src/kirinuki/server.py` | Local web server the page talks to (127.0.0.1 only, per-launch token) |
+| `src/kirinuki/server.py` | Local web server the page talks to (127.0.0.1 only, per-launch token), render queue, history, projects |
+| `src/kirinuki/captions.py` | Speech-to-text for captions (whisper.cpp) |
+| `src/kirinuki/updater.py` | Update check and one-click install |
+| `src/kirinuki/youtube.py` | YouTube sign-in and resumable upload |
+| `src/kirinuki/demo.py` | The sample clips and song |
 | `src/kirinuki/web/index.html` | The whole user interface |
 | `packaging/` | PyInstaller spec, FFmpeg download pins, icon, macOS disk image, Windows installer |
 | `legacy/` | The original command-line scripts (include optional Whisper captions) |

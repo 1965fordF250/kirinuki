@@ -24,7 +24,8 @@
   --btn: #ff7a1a; --btn-hover: #ff9140; --btn-text: #140a02;
   --chip: #1d2230; --chip-on: #3a2412; --ok: #49d38a; --warn: #ffbf47; --bad: #ff7b7b; --bad-soft: #3a1518;
   --focus: rgba(255, 138, 42, .45); --shadow: 0 1px 2px rgba(0,0,0,.45);
-  --track: #10141c; --tint: rgba(255,138,42,.16); --grad-a: #ff9a2e; --grad-b: #ff3d6e; --brand-a: #7fe3ff; --brand-b: #2f6bff; color-scheme: dark;
+  --track: #10141c; --tint: rgba(255,138,42,.16); --grad-a: #ff9a2e; --grad-b: #ff3d6e; --brand-a: #7fe3ff; --brand-b: #2f6bff;
+  --scrim: rgba(3, 5, 10, .72); --modal: #161b25; color-scheme: dark;
 }
 [data-theme="light"] {
   --bg: #f3f5f9; --card: #ffffff; --raise: #f8f9fb; --text: #161a22; --muted: #5d6576;
@@ -33,7 +34,8 @@
   --btn: #f26b0f; --btn-hover: #dc5d05; --btn-text: #ffffff;
   --chip: #eef1f5; --chip-on: #ffe6d2; --ok: #18794a; --warn: #9a5800; --bad: #c12a1f; --bad-soft: #fdecea;
   --focus: rgba(242, 107, 15, .35); --shadow: 0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.05);
-  --track: #e9edf3; --tint: rgba(226,100,10,.14); --grad-a: #ff9a2e; --grad-b: #ff3d6e; --brand-a: #0e8fd6; --brand-b: #2f4bff; color-scheme: light;
+  --track: #e9edf3; --tint: rgba(226,100,10,.14); --grad-a: #ff9a2e; --grad-b: #ff3d6e; --brand-a: #0e8fd6; --brand-b: #2f4bff;
+  --scrim: rgba(20, 24, 34, .45); --modal: #ffffff; color-scheme: light;
 }
 /* Blue: high contrast on a deep navy-to-cobalt gradient, bright cyan accents */
 [data-theme="blue"] {
@@ -43,36 +45,55 @@
   --btn: #5fd4ff; --btn-hover: #9be4ff; --btn-text: #001433;
   --chip: #002a70; --chip-on: #004aad; --ok: #7dffb3; --warn: #ffd166; --bad: #ff9c9c; --bad-soft: #4a1030;
   --focus: rgba(255, 255, 255, .9); --shadow: 0 2px 10px rgba(0, 8, 40, .5);
-  --track: #000f2e; --tint: rgba(95,212,255,.22); --grad-a: #7fe3ff; --grad-b: #3d7bff; --brand-a: #9be9ff; --brand-b: #5f8fff; color-scheme: dark;
+  --track: #000f2e; --tint: rgba(95,212,255,.22); --grad-a: #7fe3ff; --grad-b: #3d7bff; --brand-a: #9be9ff; --brand-b: #5f8fff;
+  --scrim: rgba(0, 6, 24, .78); --modal: #001c55; color-scheme: dark;
 }
 html[data-theme="blue"] { background: linear-gradient(160deg, #000c2b 0%, #00226b 45%, #0047b3 100%) fixed; min-height: 100%; }
 html[data-theme="blue"] body { background: transparent; }
 [data-theme="blue"] .card, [data-theme="blue"] button, [data-theme="blue"] .segmented,
 [data-theme="blue"] .clip, [data-theme="blue"] .timeline, [data-theme="blue"] .wave,
-[data-theme="blue"] input[type="text"] { border-width: 2px; }
+[data-theme="blue"] input[type="text"], [data-theme="blue"] textarea, [data-theme="blue"] select, [data-theme="blue"] .modal { border-width: 2px; }
 [data-theme="blue"] .segmented button[aria-pressed="true"] { background: var(--btn); color: var(--btn-text); }
 [data-theme="blue"] .chip.goal { color: #ffffff; }
 * { box-sizing: border-box; }
 html, body { background: var(--bg); }
+html { zoom: var(--ui-zoom, 1); }
 body { margin: 0; color: var(--text);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased; }
-main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 56px; }
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { transition: none !important; animation-duration: .01ms !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+main { max-width: 1240px; margin: 0 auto; padding: 18px 20px 56px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: var(--btn); color: var(--btn-text); padding: 8px 14px; border-radius: 8px; font-weight: 700; }
+.skip:focus { left: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 .hidden { display: none !important; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner { display: inline-block; width: 13px; height: 13px; border-radius: 50%; vertical-align: -2px;
   border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+a { color: var(--accent-2); }
 
 /* header */
-header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .logo { width: 40px; height: 40px; flex: none; }
 h1 { font-size: 24px; margin: 0; letter-spacing: -.02em; font-weight: 800; }
 h1 .jp { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 10px; letter-spacing: .12em; }
 h1 span { background: linear-gradient(90deg, var(--brand-a), var(--brand-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.head-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.project-name { font-size: 13px; color: var(--muted); font-weight: 600; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head-tools { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.update-btn { background: linear-gradient(90deg, var(--grad-a), var(--grad-b)); color: #fff; border: 0; font-weight: 800; }
+.update-btn:hover { filter: brightness(1.1); background: linear-gradient(90deg, var(--grad-a), var(--grad-b)); }
+.count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: var(--btn-text); font-size: 11px; font-weight: 800; margin-left: 4px; }
+.menu { position: relative; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 6px); min-width: 220px; background: var(--modal); border: 1px solid var(--line-strong);
+  border-radius: 12px; padding: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.35); z-index: 20; display: grid; gap: 2px; }
+.menu-list button { border: 0; background: transparent; text-align: left; padding: 8px 10px; display: flex; justify-content: space-between; gap: 16px; font-weight: 550; }
+.menu-list button:hover, .menu-list button:focus-visible { background: var(--raise); }
+.menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; width: auto; }
+.menu-list .sec { font-size: 11px; color: var(--muted); padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
 
 /* controls */
 button { font: inherit; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--card);
@@ -87,9 +108,11 @@ button.primary:hover:not(:disabled) { background: var(--btn-hover); border-color
 button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 button.ghost:hover { color: var(--text); background: var(--raise); }
 button.icon { padding: 4px 8px; line-height: 1; }
-input[type="text"] { font: inherit; font-size: 13px; padding: 8px 11px; border-radius: 9px; width: 100%; min-width: 0;
+button.sm { padding: 4px 10px; font-size: 12.5px; }
+input[type="text"], textarea, select { font: inherit; font-size: 13px; padding: 8px 11px; border-radius: 9px; width: 100%; min-width: 0;
   border: 1px solid var(--line-strong); background: var(--input); color: var(--text); }
-input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+textarea { resize: vertical; min-height: 70px; }
+input[type="text"]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
 input[type="range"] { accent-color: var(--btn); width: 100%; }
 .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--chip); border: 1px solid var(--line); flex-wrap: wrap; }
 .segmented button { border: 0; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 650; }
@@ -105,7 +128,7 @@ input[type="range"] { accent-color: var(--btn); width: 100%; }
 .badge { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; flex: none;
   background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 850; }
 .card-title .right { margin-left: auto; display: flex; gap: 8px; align-items: center; font-weight: 500; }
-.empty { border: 1.5px dashed var(--line-strong); border-radius: 12px; padding: 26px 16px; text-align: center; color: var(--muted); }
+.empty { border: 1.5px dashed var(--line-strong); border-radius: 12px; padding: 22px 16px; text-align: center; color: var(--muted); }
 .empty b { color: var(--text); }
 
 /* clip list */
@@ -119,13 +142,17 @@ input[type="range"] { accent-color: var(--btn); width: 100%; }
 .clip .num { font-weight: 800; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .clip img, .clip .noimg { width: 46px; height: 64px; object-fit: cover; border-radius: 6px; background: #000; display: block; }
 .clip .name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.clip .meta { font-size: 12px; color: var(--muted); }
+.clip .meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 650; padding: 2px 9px;
   border-radius: 99px; background: var(--chip); color: var(--muted); white-space: nowrap; }
 .chip.goal { background: var(--chip-on); color: var(--accent); }
 .chip.warn { color: var(--warn); }
+.chip.ok { color: var(--ok); }
+button.chip { border: 0; cursor: pointer; }
 .toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .toggle input { accent-color: var(--btn); }
+.switch { display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 13px; }
+.switch input { accent-color: var(--btn); width: 16px; height: 16px; }
 
 /* goal editor */
 .editor { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -133,17 +160,23 @@ input[type="range"] { accent-color: var(--btn); width: 100%; }
 .player { width: 270px; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; overflow: hidden; position: relative; }
 .player video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .player.wide { aspect-ratio: 16 / 9; width: 100%; max-width: 420px; }
+.safe { position: absolute; inset: 0; pointer-events: none; }
+.safe div { position: absolute; background: repeating-linear-gradient(135deg, rgba(255,60,90,.28) 0 6px, rgba(255,60,90,.12) 6px 12px); }
+.safe span { position: absolute; font-size: 9.5px; font-weight: 800; color: #fff; background: rgba(0,0,0,.55); padding: 1px 5px; border-radius: 4px; letter-spacing: .03em; }
 .timeline { position: relative; height: 46px; border-radius: 9px; background: var(--track); border: 1px solid var(--line);
-  cursor: pointer; user-select: none; margin: 4px 0 8px; overflow: hidden; }
+  cursor: pointer; user-select: none; margin: 4px 0 8px; overflow: hidden; touch-action: none; }
 .timeline .fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(74,168,255,.14); pointer-events: none; }
 .timeline .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent-2); pointer-events: none; }
 .timeline .goal { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
 .timeline .goal::before { content: ""; position: absolute; left: -1.5px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .timeline .goal::after { content: "GOAL"; position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 850; color: var(--accent); letter-spacing: .04em; }
+.timeline .cut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 5px, rgba(0,0,0,.25) 5px 10px); pointer-events: none; }
 .timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; pointer-events: none; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--muted); }
+.kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
 .big-time { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.subhead { font-size: 12px; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 6px; }
+.heard { font-size: 12.5px; color: var(--muted); background: var(--raise); border-radius: 8px; padding: 6px 9px; margin-top: 6px; max-height: 64px; overflow: auto; }
 
 /* song */
 .wave { position: relative; height: 84px; border-radius: 10px; background: var(--track); border: 1px solid var(--line); cursor: pointer; overflow: hidden; }
@@ -151,11 +184,15 @@ input[type="range"] { accent-color: var(--btn); width: 100%; }
 .stat { display: inline-flex; flex-direction: column; margin-right: 18px; }
 .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.rights { font-size: 12.5px; border-radius: 9px; padding: 7px 10px; margin-bottom: 10px; display: flex; gap: 8px; align-items: flex-start; }
+.rights.warn { background: var(--bad-soft); color: var(--warn); }
+.rights.ok { background: var(--chip); color: var(--ok); }
+.rights.unknown { background: var(--chip); color: var(--muted); }
 
 /* options */
 .opt { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
 .opt:first-of-type { border-top: 0; }
-.opt label.l { font-weight: 650; font-size: 13px; }
+.opt label.l, .opt .l { font-weight: 650; font-size: 13px; }
 .slider { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 8px; align-items: center; }
 .slider output { font-size: 12.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -164,25 +201,88 @@ input[type="range"] { accent-color: var(--btn); width: 100%; }
 .plan div { position: relative; border-right: 1px solid var(--bg); display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; min-width: 0; }
 .plan div i { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .9; }
 .notes { font-size: 12.5px; color: var(--warn); margin: 2px 0 0; padding-left: 18px; }
+.fixbox { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; color: var(--warn); font-size: 13px; }
+.fixbox .row { margin-top: 8px; }
 .bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .bar > div { height: 100%; background: linear-gradient(90deg, var(--grad-a), var(--grad-b)); width: 0; transition: width .3s; }
-.job-item { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
-.job-item:first-child { border-top: 0; }
-.st-done { color: var(--ok); } .st-failed { color: var(--bad); } .st-cancelled { color: var(--muted); }
+.job { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; }
+.job:first-child { border-top: 0; }
+.job-item { display: grid; gap: 4px; padding: 4px 0 4px 10px; border-left: 2px solid var(--line); }
+.st-done { color: var(--ok); } .st-failed { color: var(--bad); } .st-cancelled { color: var(--muted); } .st-queued { color: var(--muted); } .st-running { color: var(--accent-2); }
 .result { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 16px; align-items: start; margin-top: 10px; }
+@media (max-width: 640px) { .result { grid-template-columns: 1fr; } }
 .banner { padding: 10px 14px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); margin-bottom: 14px; }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--text); color: var(--bg);
-  padding: 9px 16px; border-radius: 10px; font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.3); z-index: 9; max-width: 90vw; }
+  padding: 9px 16px; border-radius: 10px; font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.3); z-index: 60; max-width: 90vw; }
 footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: center; }
+
+/* modals */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; display: grid; place-items: center; padding: 20px; }
+.modal { background: var(--modal); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,.45);
+  width: min(640px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 18px 20px; }
+.modal.wide { width: min(980px, 100%); }
+.modal h2 { margin: 0 0 4px; font-size: 18px; }
+.modal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.modal-head .x { margin-left: auto; }
+.modal .foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.notes-md { background: var(--raise); border-radius: 10px; padding: 8px 14px; font-size: 13px; max-height: 300px; overflow: auto; }
+.notes-md h3, .notes-md h4 { margin: 10px 0 4px; font-size: 14px; }
+.notes-md ul { margin: 4px 0; padding-left: 20px; }
+.hist { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.hcard { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--raise); display: grid; }
+.hcard .thumb { aspect-ratio: 9 / 16; background: #000; position: relative; max-height: 240px; }
+.hcard .thumb img, .hcard .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hcard .body { padding: 8px 10px; display: grid; gap: 4px; }
+.hcard .name { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hcard .acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; align-items: center; }
+.keys h4 { grid-column: 1 / -1; margin: 10px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.settings .opt { grid-template-columns: 200px minmax(0,1fr); }
+.knobs { display: grid; grid-template-columns: 110px minmax(0,1fr) 48px; gap: 6px 10px; align-items: center; font-size: 13px; }
+
+/* drop overlay + tour */
+.dropzone { position: fixed; inset: 0; z-index: 45; background: var(--scrim); display: grid; place-items: center; pointer-events: none; }
+.dropzone div { border: 3px dashed var(--accent); border-radius: 24px; padding: 48px 64px; text-align: center; background: var(--modal); font-size: 18px; font-weight: 750; }
+.dropzone small { display: block; font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 6px; }
+.tour-hole { position: fixed; z-index: 41; border-radius: 16px; box-shadow: 0 0 0 9999px var(--scrim); pointer-events: none; transition: all .25s; outline: 3px solid var(--accent); }
+.tour-pop { position: fixed; z-index: 42; width: min(360px, calc(100vw - 24px)); background: var(--modal); border: 1px solid var(--line-strong); border-radius: 14px; padding: 14px 16px; box-shadow: 0 18px 60px rgba(0,0,0,.4); }
+.tour-pop h3 { margin: 0 0 6px; font-size: 16px; }
+.tour-pop p { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+.tour-pop .row { justify-content: space-between; }
 </style>
 </head>
 <body>
+<a class="skip" href="#render">Skip to Render</a>
 <main>
   <header>
     <svg class="logo" aria-hidden="true" viewBox="0 0 256 256"><defs><linearGradient id="hlg" gradientUnits="userSpaceOnUse" x1="72" y1="30" x2="184" y2="226"><stop offset="0" style="stop-color:#7fe3ff"/><stop offset="1" style="stop-color:#2f6bff"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="54" fill="#0a1633"/><g stroke="url(#hlg)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="13"><path d="M72.0 64.0 L72.0 30.0 L106.0 30.0"/><path d="M150.0 30.0 L184.0 30.0 L184.0 64.0"/><path d="M184.0 192.0 L184.0 226.0 L150.0 226.0"/><path d="M106.0 226.0 L72.0 226.0 L72.0 192.0"/></g><g stroke="url(#hlg)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="20"><path d="M80.2 120.2 L115.2 111.7"/><path d="M97.2 89.5 L97.2 146.7 L97.3 149.4 L97.6 151.9 L98.1 154.1 L98.8 156.1 L99.8 157.9 L100.9 159.4 L102.2 160.7 L103.8 161.8 L105.5 162.6 L107.5 163.2 L109.7 163.6 L112.0 163.7"/><path d="M137.5 95.8 L176.7 95.8 L176.7 151.0 L176.6 154.8 L176.2 158.3 L175.6 161.3 L174.7 163.9 L173.6 166.1 L172.2 167.9 L170.6 169.3 L168.7 170.3 L166.6 170.8 L164.2 171.0 L161.6 170.7 L158.7 170.0"/><path d="M156.6 96.9 L156.2 105.9 L155.5 114.4 L154.5 122.6 L153.1 130.3 L151.4 137.7 L149.4 144.6 L147.0 151.1 L144.3 157.2 L141.3 162.9 L137.9 168.2 L134.1 173.0 L130.1 177.5"/></g></svg>
     <h1>Kiri<span>nuki</span><small class="jp" lang="ja">切り抜き</small></h1>
+    <span class="project-name" id="project-name" title="Project"></span>
     <div class="head-tools">
-      <a id="update" class="chip goal hidden" target="_blank" rel="noopener"></a>
+      <button id="update" class="update-btn hidden" aria-haspopup="dialog"></button>
+      <button class="ghost icon" id="undo" title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+      <button class="ghost icon" id="redo" title="Redo (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled>↷</button>
+      <div class="menu">
+        <button id="project-btn" aria-haspopup="menu" aria-expanded="false">Project ▾</button>
+        <div class="menu-list hidden" id="project-menu" role="menu">
+          <button role="menuitem" data-act="new">New project <span class="kbd" data-k="N"></span></button>
+          <button role="menuitem" data-act="open">Open… <span class="kbd" data-k="O"></span></button>
+          <button role="menuitem" data-act="save">Save <span class="kbd" data-k="S"></span></button>
+          <button role="menuitem" data-act="save-as">Save as… <span class="kbd" data-k="⇧S"></span></button>
+          <div id="recent" class="hidden"><hr><div class="sec">Recent</div><div id="recent-list" style="display:grid;gap:2px"></div></div>
+        </div>
+      </div>
+      <button id="history-btn" aria-haspopup="dialog">History<span class="count hidden" id="history-count"></span></button>
+      <button class="ghost" id="settings-btn" aria-haspopup="dialog" title="Settings">⚙ Settings</button>
+      <div class="menu">
+        <button class="ghost" id="help-btn" aria-haspopup="menu" aria-expanded="false" title="Help">? Help</button>
+        <div class="menu-list hidden" id="help-menu" role="menu">
+          <button role="menuitem" data-act="tour">Show me around</button>
+          <button role="menuitem" data-act="keys">Keyboard shortcuts <span class="kbd">?</span></button>
+          <button role="menuitem" data-act="demo">Try with sample clips</button>
+          <button role="menuitem" data-act="check-update">Check for updates</button>
+        </div>
+      </div>
       <div class="segmented" role="group" aria-label="Theme">
         <button data-theme-btn="dark">Dark</button><button data-theme-btn="light">Light</button><button data-theme-btn="blue">Blue</button>
       </div>
@@ -195,44 +295,55 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
   <div class="grid">
     <div class="col">
       <!-- clips -->
-      <section class="card">
-        <h2 class="card-title"><span class="badge">1</span> Clips
+      <section class="card" id="card-clips" aria-labelledby="h-clips">
+        <h2 class="card-title" id="h-clips"><span class="badge">1</span> Clips
           <span class="right"><span class="muted small" id="clip-count"></span>
             <button id="clear-clips" class="ghost small hidden">Clear</button>
             <button id="add-clips">Add clips…</button></span></h2>
         <div id="clips-empty" class="empty"><b>Add your clips</b><br>
-          <span class="small">Streamlabs, Twitch or YouTube clips. 9:16 or 16:9. Drag to reorder.</span></div>
-        <div id="clips-loading" class="muted small hidden" style="margin-top:8px"><span class="spinner"></span> Reading clips and finding the big moment…</div>
-        <div id="clips" class="clips"></div>
+          <span class="small">Click <b>Add clips…</b> or drop video files anywhere on this window. Streamlabs, Twitch or YouTube clips, 9:16 or 16:9.</span>
+          <div style="margin-top:12px"><button id="try-demo">▶ Try it with sample clips</button></div></div>
+        <div id="clips-loading" class="muted small hidden" style="margin-top:8px" role="status"><span class="spinner"></span> <span id="clips-loading-text">Reading clips and finding the big moment…</span></div>
+        <div id="clips" class="clips" role="listbox" aria-label="Clips. Enter selects, Delete removes, Alt+Up/Down moves."></div>
       </section>
 
       <!-- goal editor -->
-      <section class="card" id="editor-card">
-        <h2 class="card-title"><span class="badge">2</span> Mark the goal
+      <section class="card" id="editor-card" aria-labelledby="h-editor">
+        <h2 class="card-title" id="h-editor"><span class="badge">2</span> Edit the clip
           <span class="right muted small" id="editor-name"></span></h2>
-        <div id="editor-empty" class="empty small">Select a clip to check where its goal (or save, or big play) is.
+        <div id="editor-empty" class="empty small">Select a clip to mark its goal (or save, or big play), trim it and add text.
           Every edit is built around that moment.</div>
         <div id="editor" class="editor hidden">
           <div class="player" id="player"><video id="video" playsinline preload="auto"></video></div>
           <div>
             <div class="row" style="justify-content:space-between">
               <div><div class="muted small">Goal at</div><div class="big-time" id="goal-time">0.00s</div></div>
+              <div style="text-align:center"><div class="muted small">Using</div><div class="big-time" id="trim-time" style="font-size:16px;margin-top:5px">all</div></div>
               <div style="text-align:right"><div class="muted small">Playhead</div><div class="big-time" id="play-time">0.00s</div></div>
             </div>
-            <div class="timeline" id="timeline"><canvas id="tl-canvas"></canvas><div class="fill" id="tl-fill"></div>
+            <div class="timeline" id="timeline" tabindex="0" role="slider" aria-label="Clip timeline. Left and right move one frame, Shift moves half a second."
+                 aria-valuemin="0"><canvas id="tl-canvas"></canvas><div class="cut" id="tl-cut-a"></div><div class="cut" id="tl-cut-b"></div><div class="fill" id="tl-fill"></div>
               <div class="goal" id="tl-goal"></div><div class="head" id="tl-head"></div></div>
-            <div class="row" style="margin-bottom:10px">
+            <div class="row" style="margin-bottom:8px">
               <button id="play">▶ Play</button>
-              <button id="nudge-back" title="Back one frame (←)">◀</button>
+              <button id="nudge-back" title="Back one frame (←)" aria-label="Back one frame">◀</button>
               <button id="set-goal" class="primary" style="padding:8px 16px;font-size:14px">Set goal here</button>
-              <button id="nudge-fwd" title="Forward one frame (→)">▶</button>
+              <button id="nudge-fwd" title="Forward one frame (→)" aria-label="Forward one frame">▶</button>
               <button id="to-goal" class="ghost">Watch the goal</button>
             </div>
             <div class="muted small" id="goal-source"></div>
-            <p class="muted small" style="margin:10px 0 0">Click the timeline to scrub. Keys: <span class="kbd">Space</span> play,
-              <span class="kbd">←</span><span class="kbd">→</span> one frame, <span class="kbd">G</span> set goal,
-              <span class="kbd">↑</span><span class="kbd">↓</span> previous/next clip.</p>
-            <p class="muted small" style="margin:6px 0 0">Set it on the moment the ball goes in (or the save touch). The zoom, flash and beat land there.</p>
+            <div class="subhead">Trim</div>
+            <div class="row">
+              <button class="sm" id="trim-in" title="Start the clip here (I)">⇤ Start here</button>
+              <button class="sm" id="trim-out" title="End the clip here (O)">End here ⇥</button>
+              <button class="sm ghost" id="trim-reset">Use the whole clip</button>
+            </div>
+            <div id="label-wrap"><div class="subhead">Goal text <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">pops up on the goal</span></div>
+            <input type="text" id="label" maxlength="40" placeholder="e.g. 1v3 CLUTCH (optional)" aria-label="Goal text">
+            <div class="row" style="margin-top:6px" id="label-chips"></div></div>
+            <div id="heard-wrap" class="hidden"><div class="subhead">Captions heard</div><div class="heard" id="heard"></div></div>
+            <p class="muted small" style="margin:10px 0 0">Keys: <span class="kbd">Space</span> play, <span class="kbd">←</span><span class="kbd">→</span> one frame,
+              <span class="kbd">G</span> set goal, <span class="kbd">I</span>/<span class="kbd">O</span> trim, <span class="kbd">↑</span><span class="kbd">↓</span> previous/next clip, <span class="kbd">?</span> all shortcuts.</p>
           </div>
         </div>
       </section>
@@ -240,17 +351,18 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
 
     <div class="col">
       <!-- song -->
-      <section class="card">
-        <h2 class="card-title"><span class="badge">3</span> Song
+      <section class="card" id="card-song" aria-labelledby="h-song">
+        <h2 class="card-title" id="h-song"><span class="badge">3</span> Song
           <span class="right"><button id="pick-song">Choose song…</button></span></h2>
-        <div id="song-empty" class="empty"><b>Pick the song</b><br><span class="small">MP3, WAV, M4A… The beat and the drop are found for you.</span></div>
-        <div id="song-loading" class="muted small hidden"><span class="spinner"></span> Finding the beat…</div>
+        <div id="song-empty" class="empty"><b>Pick the song</b><br><span class="small">MP3, WAV, M4A… (or drop it here). The beat and the drop are found for you.</span></div>
+        <div id="song-loading" class="muted small hidden" role="status"><span class="spinner"></span> Finding the beat…</div>
         <div id="song" class="hidden">
           <div class="name" id="song-name" style="font-weight:700;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+          <div id="song-rights" class="rights hidden" role="note"></div>
           <div style="margin-bottom:10px"><span class="stat"><b id="song-bpm"></b><span>BPM</span></span>
             <span class="stat"><b id="song-len"></b><span>Length</span></span>
             <span class="stat"><b id="song-drop"></b><span>Drop</span></span></div>
-          <div class="wave" id="wave" title="Click to move the drop"><canvas id="wave-canvas"></canvas></div>
+          <div class="wave" id="wave" title="Click to move the drop" tabindex="0" role="slider" aria-label="Song waveform. Left and right move the drop one beat."><canvas id="wave-canvas"></canvas></div>
           <div class="row" style="margin-top:8px">
             <button id="play-drop">▶ Hear the drop</button>
             <button id="reset-drop" class="ghost hidden">Use the detected drop</button>
@@ -261,114 +373,189 @@ footer { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: cen
       </section>
 
       <!-- options -->
-      <section class="card">
-        <h2 class="card-title"><span class="badge">4</span> Style</h2>
-        <div class="opt"><label class="l">Make</label>
-          <div><div class="segmented" data-opt="mode"><button data-v="montage">Montage</button><button data-v="singles">One Short per clip</button><button data-v="enhance">Enhance only</button></div>
+      <section class="card" id="card-style" aria-labelledby="h-style">
+        <h2 class="card-title" id="h-style"><span class="badge">4</span> Style</h2>
+        <div class="opt"><span class="l">Make</span>
+          <div><div class="segmented" data-opt="mode" role="group" aria-label="What to make"><button data-v="montage">Montage</button><button data-v="singles">One Short per clip</button><button data-v="enhance">Enhance only</button></div>
           <p class="muted small" id="enhance-note" style="margin:6px 0 0">Keeps each clip as it is (no cuts, zooms or music) and just makes it look better: cleans up compression noise, applies the Look's colour grade and sharpening, and outputs 1080×1920 at 60 fps with levelled audio.</p></div></div>
-        <div class="opt"><label class="l">Look</label>
-          <div class="segmented" data-opt="style"><button data-v="rocket-league">Rocket League</button><button data-v="clean">Clean</button></div></div>
-        <div class="opt"><label class="l">16:9 clips</label>
-          <div class="segmented" data-opt="layout"><button data-v="zoom">Zoom to fill</button><button data-v="fit">Fit + blur</button></div></div>
-        <div class="opt" data-montage><label class="l">Cut every</label>
-          <div class="segmented" data-opt="beats_per_clip"><button data-v="4">4 beats</button><button data-v="8">8 beats</button><button data-v="16">16 beats</button></div></div>
-        <div class="opt" data-fx><label class="l">Game + mic</label>
-          <div class="slider"><input type="range" min="0" max="150" step="5" data-vol="clip_volume"><output></output></div></div>
-        <div class="opt" data-fx><label class="l">Music</label>
-          <div class="slider"><input type="range" min="0" max="150" step="5" data-vol="music_volume"><output></output></div></div>
-        <div class="opt"><label class="l">Quality</label>
-          <div class="segmented" data-opt="quality"><button data-v="high">Final</button><button data-v="draft">Quick draft</button></div></div>
+        <div class="opt"><span class="l">Look</span>
+          <div><div class="segmented" id="looks" role="group" aria-label="Look"></div>
+            <div style="margin-top:6px"><button class="sm ghost" id="edit-look">＋ Make your own look…</button></div></div></div>
+        <div class="opt"><span class="l">Posting to</span>
+          <div><div class="segmented" data-opt="platform" role="group" aria-label="Where you'll post"><button data-v="all">All three</button><button data-v="shorts">YouTube</button><button data-v="tiktok">TikTok</button><button data-v="reels">Reels</button></div>
+            <p class="muted small" style="margin:6px 0 0">Text is kept clear of that app's buttons and captions.</p></div></div>
+        <div class="opt"><span class="l">16:9 clips</span>
+          <div class="segmented" data-opt="layout" role="group" aria-label="16:9 clips"><button data-v="zoom">Zoom to fill</button><button data-v="fit">Fit + blur</button></div></div>
+        <div class="opt" data-montage><span class="l">Cut every</span>
+          <div class="segmented" data-opt="beats_per_clip" role="group" aria-label="Cut every"><button data-v="4">4 beats</button><button data-v="8">8 beats</button><button data-v="16">16 beats</button></div></div>
+        <div class="opt" data-fx><label class="l" for="vol-clip">Game + mic</label>
+          <div class="slider"><input type="range" id="vol-clip" min="0" max="150" step="5" data-vol="clip_volume"><output></output></div></div>
+        <div class="opt" data-fx><label class="l" for="vol-music">Music</label>
+          <div class="slider"><input type="range" id="vol-music" min="0" max="150" step="5" data-vol="music_volume"><output></output></div></div>
+        <div class="opt"><span class="l">Quality</span>
+          <div class="segmented" data-opt="quality" role="group" aria-label="Quality"><button data-v="high">Final</button><button data-v="draft">Quick draft</button></div></div>
+        <div class="subhead" style="margin-top:14px">Text</div>
+        <div id="no-text" class="small hidden" style="color:var(--warn)">This copy of FFmpeg can't draw text, so titles, captions and your channel name are off. Reinstall Kirinuki to get them.</div>
+        <div id="text-opts">
+          <div class="opt"><label class="l" for="title">Title card</label><input type="text" id="title" maxlength="60" placeholder="Shown for the first 2 seconds (optional)"></div>
+          <div class="opt"><span class="l">Captions</span>
+            <div><label class="switch"><input type="checkbox" id="captions"> Subtitles from voice chat / commentary</label>
+              <div id="cap-download" class="small hidden" style="margin-top:6px"></div>
+              <label class="switch small hidden" id="cap-clean-wrap" style="margin-top:6px"><input type="checkbox" id="caption-clean" checked> Hide swear words (f***)</label></div></div>
+          <div class="opt"><label class="l" for="wm-text">Channel name</label><input type="text" id="wm-text" maxlength="40" placeholder="@yourchannel (optional)"></div>
+          <div class="opt"><span class="l">Logo</span>
+            <div class="row"><button class="sm" id="wm-pick">Choose image…</button><span class="muted small" id="wm-name"></span><button class="sm ghost hidden" id="wm-clear" aria-label="Remove logo">✕</button></div></div>
+          <div class="opt"><span class="l">Name/logo at</span>
+            <div class="segmented" data-opt="watermark_pos" role="group" aria-label="Where the name and logo go"><button data-v="top-left">Top left</button><button data-v="top-right">Top right</button><button data-v="bottom-left">Bottom left</button></div></div>
+        </div>
       </section>
 
       <!-- export -->
-      <section class="card">
-        <h2 class="card-title"><span class="badge">5</span> Make it</h2>
+      <section class="card" id="card-make" aria-labelledby="h-make">
+        <h2 class="card-title" id="h-make"><span class="badge">5</span> Make it</h2>
         <div id="plan-wrap" class="hidden">
           <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:650">Montage plan</span>
             <span class="muted small" id="plan-total"></span></div>
           <div class="plan" id="plan"></div>
           <ul class="notes" id="plan-notes"></ul>
         </div>
-        <div id="plan-error" class="small hidden" style="color:var(--warn);margin-bottom:8px"></div>
-        <div class="opt" data-montage><label class="l">Name</label><input type="text" id="name" value="Montage"></div>
-        <div class="opt"><label class="l">Save to</label>
+        <div id="plan-error" class="fixbox hidden" role="alert"></div>
+        <div class="opt" data-montage><label class="l" for="name">Name</label><input type="text" id="name" value="Montage"></div>
+        <div class="opt"><label class="l" for="out">Save to</label>
           <div class="row" style="flex-wrap:nowrap"><input type="text" id="out"><button id="pick-out">Choose…</button></div></div>
         <div class="row" style="margin-top:12px">
           <button class="primary" id="render">Render</button>
-          <button id="cancel" class="hidden">Stop</button>
+          <button id="preview-btn" title="A small, fast version to check the edit (P)">▶ Quick preview</button>
           <span class="muted small" id="render-hint"></span>
         </div>
-        <div id="job" class="hidden" style="margin-top:14px"></div>
+        <div id="preview" class="hidden" style="margin-top:14px"></div>
+        <div id="result-box"></div>
+        <div id="queue" class="hidden" style="margin-top:14px"></div>
       </section>
     </div>
   </div>
-  <footer>Runs only on this computer; your clips are never uploaded. <span id="version"></span></footer>
+  <footer>Runs only on this computer; your clips are never uploaded (unless you upload a Short to YouTube yourself). <span id="version"></span></footer>
 </main>
-<div id="toast" class="toast hidden"></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div id="dropzone" class="dropzone hidden"><div>Drop to add<small>Clips, a song, a logo image or a .kirinuki project</small></div></div>
+<div id="modal-root"></div>
 
 <script>
 "use strict";
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => Array.from(document.querySelectorAll(s));
+const APP_WINDOW = new URLSearchParams(location.search).get("app") === "1";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const media = (id) => `/media?t=${encodeURIComponent(TOKEN)}&id=${encodeURIComponent(id)}`;
 const fmt = (s) => (Math.round(s * 100) / 100).toFixed(2) + "s";
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const IS_MAC = navigator.platform.startsWith("Mac");
+const MOD = IS_MAC ? "⌘" : "Ctrl+";
 const PALETTE = ["#ff7a1a", "#3b8cff", "#e8458b", "#29b27a", "#9b5cff", "#f2b705", "#16b6c9", "#ff5a4f"];
+const GPU_NAMES = { videotoolbox: "Apple VideoToolbox", nvenc: "NVIDIA NVENC", qsv: "Intel Quick Sync", amf: "AMD AMF" };
+const LABELS = ["GOAL!", "1v3 CLUTCH", "WHAT A SAVE", "CALCULATED", "OVERTIME", "NO WAY", "FLIP RESET", "CEILING SHOT"];
 
 async function api(path, body) {
   const r = await fetch("/api/" + path, { method: "POST", headers: { "X-Token": TOKEN, "Content-Type": "application/json" },
     body: JSON.stringify(body || {}) });
-  const data = await r.json().catch(() => ({ error: "Bad response" }));
-  if (data.error) throw new Error(data.error);
+  const data = await r.json().catch(() => ({ error: "Kirinuki didn't answer. Is it still running?" }));
+  if (data.error) { const e = new Error(data.error); e.data = data; throw e; }
   return data;
 }
 let toastTimer;
-function toast(msg, ms = 3200) {
+function toast(msg, ms = 3400) {
   const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), ms);
 }
 
 // ------------------------------------------------------------------ state
+const DEFAULT_OPTS = { mode: "montage", style: "rocket-league", layout: "zoom", beats_per_clip: 8,
+  clip_volume: 0.5, music_volume: 1.0, quality: "high", platform: "all", title: "", captions: false,
+  caption_clean: true, watermark_text: "", watermark_image: null, watermark_pos: "top-left" };
 const S = {
-  clips: [],            // {id, name, path, info, goal, confidence, goal_source, thumb, video, slow}
-  sel: null,            // selected clip id
-  song: null,           // analysis from /api/song
-  drop: null,           // user-moved drop (seconds) or null for detected
-  opts: { mode: "montage", style: "rocket-league", layout: "zoom", beats_per_clip: 8,
-          clip_volume: 0.5, music_volume: 1.0, quality: "high" },
-  out: "", name: "Montage", job: null,
+  clips: [],            // {id, name, path, info, goal, confidence, goal_source, thumb, video, slow, trim_in, trim_out, label}
+  sel: null, song: null, drop: null,
+  opts: { ...DEFAULT_OPTS },
+  out: "", name: "Montage", queue: [], preview: null, plan: null,
+  info: null, prefs: {}, looks: {}, project: { path: null, name: null, dirty: false },
 };
+const clipCache = {};   // id -> clip, so undo can bring back removed clips
+const songCache = {};   // id -> song
 
-// ------------------------------------------------------------------ persistence
+// ------------------------------------------------------------------ persistence + undo
+function snapshot() {
+  return { clips: S.clips.map((c) => ({ path: c.path, goal: c.goal, slow: !!c.slow, trim_in: c.trim_in || 0,
+      trim_out: c.trim_out || 0, label: c.label || "" })),
+    song: S.song ? S.song.path : null, drop: S.drop, opts: { ...S.opts }, out: S.out, name: S.name };
+}
 let saveTimer;
 function saveLast() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const last = { clips: S.clips.map((c) => ({ path: c.path, goal: c.goal, slow: !!c.slow })),
-      song: S.song ? S.song.path : null, drop: S.drop, opts: S.opts, out: S.out, name: S.name };
-    api("settings", { last }).catch(() => {});
-  }, 400);
+  saveTimer = setTimeout(() => api("settings", { last: snapshot() }).catch(() => {}), 400);
+}
+const undoStack = [], redoStack = [];
+let lastCheckpoint = 0, lastKey = "";
+function state() {
+  return JSON.stringify({ clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, goal_source: c.goal_source, slow: !!c.slow,
+      trim_in: c.trim_in || 0, trim_out: c.trim_out || 0, label: c.label || "" })),
+    sel: S.sel, song: S.song ? S.song.id : null, drop: S.drop, opts: S.opts, name: S.name, out: S.out });
+}
+function checkpoint(key) {
+  // call BEFORE a change; repeated changes of the same kind within a moment count as one step
+  const now = Date.now();
+  if (key && key === lastKey && now - lastCheckpoint < 800) { lastCheckpoint = now; return; }
+  lastKey = key || ""; lastCheckpoint = now;
+  undoStack.push(state()); if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0; markDirty(); syncUndo();
+}
+function restore(json) {
+  const st = JSON.parse(json);
+  S.clips = st.clips.map((x) => Object.assign(clipCache[x.id], x)).filter(Boolean);
+  S.sel = st.sel && S.clips.some((c) => c.id === st.sel) ? st.sel : (S.clips[0] && S.clips[0].id) || null;
+  S.song = st.song ? songCache[st.song] : null; S.drop = st.drop;
+  S.opts = st.opts; S.name = st.name; S.out = st.out;
+  refreshAll();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(state()); restore(undoStack.pop()); syncUndo(); markDirty(); toast("Undone"); }
+function redo() { if (!redoStack.length) return; undoStack.push(state()); restore(redoStack.pop()); syncUndo(); markDirty(); toast("Redone"); }
+function syncUndo() { $("#undo").disabled = !undoStack.length; $("#redo").disabled = !redoStack.length; }
+function markDirty() { S.project.dirty = true; showProjectName(); }
+function showProjectName() {
+  const p = S.project;
+  $("#project-name").textContent = p.name ? `${p.name}${p.dirty ? " •" : ""}` : "";
+  document.title = p.name ? `${p.name}${p.dirty ? " •" : ""} – Kirinuki` : "Kirinuki";
+}
+function refreshAll() {
+  $("#name").value = S.name; $("#out").value = S.out;
+  syncOptions(); syncTextOpts(); renderClips(); showEditor();
+  if (S.song) { audio.src = media(S.song.audio); showSong(); } else { $("#song").classList.add("hidden"); $("#song-empty").classList.remove("hidden"); }
+  saveLast(); refreshPlan();
 }
 
 // ------------------------------------------------------------------ clips
-async function addClips(paths, restore) {
+async function addClips(paths, restoreMap, opts = {}) {
   if (!paths.length) return;
   $("#clips-loading").classList.remove("hidden");
+  if (!opts.noCheckpoint) checkpoint();
   try {
     const r = await api("clips", { paths });
     const have = new Set(S.clips.map((c) => c.id));
     for (const c of r.clips) {
+      clipCache[c.id] = c;
       if (have.has(c.id)) continue;
-      const saved = restore && restore[c.path];
-      if (saved) { c.goal = saved.goal; c.slow = saved.slow; c.goal_source = "saved"; }
+      const saved = restoreMap && restoreMap[c.path];
+      if (saved) {
+        c.goal = saved.goal; c.slow = saved.slow; c.goal_source = "saved";
+        c.trim_in = saved.trim_in || 0; c.trim_out = saved.trim_out || 0; c.label = saved.label || "";
+      }
       S.clips.push(c); have.add(c.id);
     }
-    if (r.errors.length) toast(r.errors.join(" · "), 6000);
+    if (r.errors.length) toast(r.errors.join(" · "), 8000);
     if (!S.sel && S.clips.length) select(S.clips[0].id);
   } catch (e) { toast(e.message, 6000); }
   $("#clips-loading").classList.add("hidden");
-  renderClips(); saveLast(); refreshPlan();
+  renderClips(); saveLast(); refreshPlan(); loadHeard();
 }
 
 function renderClips() {
@@ -380,45 +567,58 @@ function renderClips() {
   S.clips.forEach((c, i) => {
     const row = document.createElement("div");
     row.className = "clip" + (c.id === S.sel ? " sel" : "");
-    row.draggable = true; row.dataset.id = c.id;
+    row.draggable = true; row.dataset.id = c.id; row.tabIndex = 0;
+    row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(c.id === S.sel));
     const low = c.goal_source === "auto" && c.confidence < 0.45;
-    const shape = c.info.vertical ? "9:16" : "16:9";
-    row.innerHTML = `<span class="grip" title="Drag to reorder">⋮⋮</span><span class="num">${i + 1}</span>
+    const trimmed = (c.trim_in || 0) > 0.01 || ((c.trim_out || 0) > 0 && c.trim_out < c.info.duration - 0.01);
+    const len = trimmed ? ((c.trim_out || c.info.duration) - (c.trim_in || 0)) : c.info.duration;
+    row.innerHTML = `<span class="grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span><span class="num">${i + 1}</span>
       ${c.thumb ? `<img src="${media(c.thumb)}" alt="">` : `<span class="noimg"></span>`}
-      <div style="min-width:0"><div class="name"></div><div class="meta">${mmss(c.info.duration)} · ${shape}</div></div>
+      <div style="min-width:0"><div class="name"></div><div class="meta">${mmss(len)}${trimmed ? " (trimmed)" : ""} · ${esc(c.summary || "")}</div>
+        ${c.tips && c.tips.length ? `<div class="meta" style="color:var(--warn)">${esc(c.tips.join(" · "))}</div>` : ""}</div>
       <div style="display:grid;gap:4px;justify-items:end">
         <span class="chip goal ${low ? "warn" : ""}" title="${low ? "Not sure about this one: check it" : ""}">${low ? "⚠ " : ""}Goal ${fmt(c.goal)}</span>
-        <label class="toggle" data-montage-only title="Slow-mo after the goal (montage only)"><input type="checkbox" ${c.slow ? "checked" : ""}> slow-mo</label>
+        ${c.label ? `<span class="chip" title="Goal text">“${esc(c.label)}”</span>` : ""}
+        <label class="toggle" title="Slow-mo after the goal (montage only)"><input type="checkbox" ${c.slow ? "checked" : ""}> slow-mo</label>
       </div>
-      <button class="ghost icon" title="Remove">✕</button>`;
+      <button class="ghost icon" title="Remove (Delete)" aria-label="Remove ${esc(c.name)}">✕</button>`;
     row.querySelector(".name").textContent = c.name;
     row.querySelector(".toggle").classList.toggle("hidden", S.opts.mode !== "montage");
     row.addEventListener("click", (e) => { if (!e.target.closest("button,label")) select(c.id); });
-    row.querySelector("input").addEventListener("change", (e) => { c.slow = e.target.checked; saveLast(); refreshPlan(); });
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(c.id); }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeClip(c.id); focusClip(Math.min(i, S.clips.length - 1)); }
+      else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); e.stopPropagation(); moveClip(i, i + (e.key === "ArrowUp" ? -1 : 1)); }
+    });
+    row.querySelector("input").addEventListener("change", (e) => { checkpoint(); c.slow = e.target.checked; saveLast(); refreshPlan(); });
     row.querySelector("button").addEventListener("click", () => removeClip(c.id));
-    row.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; });
-    row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("drag-over"); });
+    row.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/x-kirinuki-clip", c.id); e.dataTransfer.effectAllowed = "move"; });
+    row.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("text/x-kirinuki-clip")) { e.preventDefault(); row.classList.add("drag-over"); } });
     row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
     row.addEventListener("drop", (e) => {
-      e.preventDefault(); row.classList.remove("drag-over");
-      const from = S.clips.findIndex((x) => x.id === e.dataTransfer.getData("text/plain"));
-      const to = S.clips.findIndex((x) => x.id === c.id);
-      if (from < 0 || from === to) return;
-      const [m] = S.clips.splice(from, 1); S.clips.splice(to, 0, m);
-      renderClips(); saveLast(); refreshPlan();
+      const id = e.dataTransfer.getData("text/x-kirinuki-clip"); if (!id) return;
+      e.preventDefault(); e.stopPropagation(); row.classList.remove("drag-over");
+      moveClip(S.clips.findIndex((x) => x.id === id), S.clips.findIndex((x) => x.id === c.id));
     });
     box.appendChild(row);
   });
   updateRenderButton();
 }
-
+function focusClip(i) { const rows = $$("#clips .clip"); if (rows[i]) rows[i].focus(); }
+function moveClip(from, to) {
+  if (from < 0 || to < 0 || to >= S.clips.length || from === to) return;
+  checkpoint(); const [m] = S.clips.splice(from, 1); S.clips.splice(to, 0, m);
+  renderClips(); saveLast(); refreshPlan(); focusClip(to);
+}
 function removeClip(id) {
+  checkpoint();
   S.clips = S.clips.filter((c) => c.id !== id);
   if (S.sel === id) { S.sel = null; S.clips.length ? select(S.clips[0].id) : showEditor(); }
   renderClips(); saveLast(); refreshPlan();
+  toast(`Removed. ${MOD}Z brings it back.`);
 }
 
-// ------------------------------------------------------------------ goal editor
+// ------------------------------------------------------------------ clip editor
 const video = $("#video");
 const FRAME = 1 / 60;
 function cur() { return S.clips.find((c) => c.id === S.sel); }
@@ -431,7 +631,7 @@ function select(id) {
   $("#player").classList.toggle("wide", !c.info.vertical);
   video.src = media(c.video);
   video.addEventListener("loadedmetadata", () => { video.currentTime = Math.max(0, c.goal - 1.5); }, { once: true });
-  drawTimeline();
+  drawTimeline(); loadHeard();
 }
 function showEditor() {
   const c = cur();
@@ -439,16 +639,24 @@ function showEditor() {
   $("#editor-empty").classList.toggle("hidden", !!c);
   $("#editor-name").textContent = c ? c.name : "";
   if (!c) { video.removeAttribute("src"); video.load(); return; }
+  $("#label").value = c.label || "";
   updateGoalUI();
 }
+function trimOf(c) { return [c.trim_in || 0, c.trim_out && c.trim_out > 0 ? c.trim_out : c.info.duration]; }
 function updateGoalUI() {
   const c = cur(); if (!c) return;
-  const d = c.info.duration;
+  const d = c.info.duration, [a, b] = trimOf(c);
   $("#goal-time").textContent = fmt(c.goal);
   $("#tl-goal").style.left = (100 * c.goal / d) + "%";
+  $("#tl-cut-a").style.cssText = `left:0;width:${100 * a / d}%`;
+  $("#tl-cut-b").style.cssText = `left:${100 * b / d}%;right:0`;
+  const whole = a < 0.01 && b > d - 0.01;
+  $("#trim-time").textContent = whole ? `all ${mmss(d)}` : `${fmt(a)}–${fmt(b)}`;
+  $("#trim-reset").classList.toggle("hidden", whole);
   const src = { auto: `Found automatically (${Math.round(c.confidence * 100)}% sure).`,
     saved: "Your saved time.", manual: "Set by you." }[c.goal_source] || "";
   $("#goal-source").textContent = src + (c.goal_source === "auto" && c.confidence < 0.45 ? " Worth a quick check." : "");
+  $("#timeline").setAttribute("aria-valuemax", d.toFixed(2));
 }
 function updatePlayhead() {
   const c = cur(); if (!c) return;
@@ -457,11 +665,10 @@ function updatePlayhead() {
   $("#tl-fill").style.width = (100 * p) + "%";
   $("#play-time").textContent = fmt(video.currentTime);
   $("#play").textContent = video.paused ? "▶ Play" : "❚❚ Pause";
+  $("#timeline").setAttribute("aria-valuenow", video.currentTime.toFixed(2));
+  $("#timeline").setAttribute("aria-valuetext", `Playhead ${fmt(video.currentTime)}, goal ${fmt(c.goal)}`);
 }
-video.addEventListener("timeupdate", updatePlayhead);
-video.addEventListener("seeked", updatePlayhead);
-video.addEventListener("play", updatePlayhead);
-video.addEventListener("pause", updatePlayhead);
+["timeupdate", "seeked", "play", "pause"].forEach((ev) => video.addEventListener(ev, updatePlayhead));
 (function tick() { if (!video.paused) updatePlayhead(); requestAnimationFrame(tick); })();
 
 function seekFromEvent(e) {
@@ -475,8 +682,7 @@ $("#timeline").addEventListener("pointermove", (e) => { if (scrubbing) seekFromE
 $("#timeline").addEventListener("pointerup", () => { scrubbing = false; });
 
 function drawTimeline() {
-  // second ticks on the clip timeline
-  const cv = $("#tl-canvas"), c = cur(); if (!c) return;
+  const cv = $("#tl-canvas"), c = cur(); if (!c || !cv.clientWidth) return;
   const w = cv.clientWidth * devicePixelRatio, h = cv.clientHeight * devicePixelRatio;
   cv.width = w; cv.height = h;
   const g = cv.getContext("2d"); g.clearRect(0, 0, w, h);
@@ -490,23 +696,85 @@ window.addEventListener("resize", () => { drawTimeline(); drawWave(); });
 
 function setGoal(t) {
   const c = cur(); if (!c) return;
-  c.goal = Math.round(Math.max(0, Math.min(c.info.duration, t)) * 100) / 100;
-  c.goal_source = "manual";
+  const [a, b] = trimOf(c);
+  t = Math.round(Math.max(0, Math.min(c.info.duration, t)) * 100) / 100;
+  if (t < a || t > b) { toast("The goal has to be inside the trimmed part. Change the trim first."); return; }
+  checkpoint("goal-" + c.id);
+  c.goal = t; c.goal_source = "manual";
   updateGoalUI(); renderClips(); saveLast(); refreshPlan();
   api("goals", { clips: [{ id: c.id, goal: c.goal }] }).catch(() => {});
+  toast(`Goal set at ${fmt(t)}`);
 }
-$("#set-goal").addEventListener("click", () => { setGoal(video.currentTime); toast(`Goal set at ${fmt(video.currentTime)}`); });
+function setTrim(which) {
+  const c = cur(); if (!c) return;
+  const t = Math.round(video.currentTime * 100) / 100, [a, b] = trimOf(c);
+  if (which === "in") {
+    if (t >= c.goal) { toast("Start the clip before the goal (the goal is at " + fmt(c.goal) + ")."); return; }
+    if (b - t < 0.5) { toast("That would leave less than half a second."); return; }
+    checkpoint(); c.trim_in = t;
+  } else {
+    if (t <= c.goal) { toast("End the clip after the goal (the goal is at " + fmt(c.goal) + ")."); return; }
+    if (t - a < 0.5) { toast("That would leave less than half a second."); return; }
+    checkpoint(); c.trim_out = t >= c.info.duration - 0.01 ? 0 : t;
+  }
+  updateGoalUI(); renderClips(); saveLast(); refreshPlan();
+}
+$("#set-goal").addEventListener("click", () => setGoal(video.currentTime));
+$("#trim-in").addEventListener("click", () => setTrim("in"));
+$("#trim-out").addEventListener("click", () => setTrim("out"));
+$("#trim-reset").addEventListener("click", () => { const c = cur(); if (!c) return; checkpoint(); c.trim_in = 0; c.trim_out = 0; updateGoalUI(); renderClips(); saveLast(); refreshPlan(); });
 $("#play").addEventListener("click", () => (video.paused ? video.play() : video.pause()));
 $("#nudge-back").addEventListener("click", () => { video.pause(); video.currentTime = Math.max(0, video.currentTime - FRAME); });
 $("#nudge-fwd").addEventListener("click", () => { video.pause(); video.currentTime += FRAME; });
 $("#to-goal").addEventListener("click", () => { const c = cur(); if (!c) return; video.currentTime = Math.max(0, c.goal - 2); video.play(); });
+$("#label").addEventListener("input", (e) => { const c = cur(); if (!c) return; checkpoint("label-" + c.id); c.label = e.target.value; renderClipsSoon(); saveLast(); });
+let rcTimer; function renderClipsSoon() { clearTimeout(rcTimer); rcTimer = setTimeout(renderClips, 300); }
+LABELS.forEach((t) => {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = t; b.type = "button";
+  b.addEventListener("click", () => { const c = cur(); if (!c) return; checkpoint(); c.label = t; $("#label").value = t; renderClips(); saveLast(); });
+  $("#label-chips").appendChild(b);
+});
 
+async function loadHeard() {
+  const c = cur();
+  const show = S.opts.captions && c && S.info && S.info.features.captions.ready;
+  $("#heard-wrap").classList.toggle("hidden", !show);
+  if (!show) return;
+  $("#heard").textContent = "Listening…";
+  try {
+    const r = await api("words", { id: c.id, clean: S.opts.caption_clean });
+    if (cur() !== c) return;
+    $("#heard").textContent = r.words && r.words.length ? r.words.map((w) => w.text).join(" ") : "No speech found in this clip.";
+  } catch (e) { $("#heard").textContent = e.message; }
+}
+
+// ------------------------------------------------------------------ keyboard
+function typing(e) { return e.target.matches("input[type=text], textarea, select"); }
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input[type=text]") || e.metaKey || e.ctrlKey || !cur()) return;
-  if (e.key === " ") { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  const mod = e.metaKey || e.ctrlKey;
+  if (e.key === "Escape") { if (closeTop()) { e.preventDefault(); return; } closeMenus(); }
+  if (mod && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === "z" && !typing(e)) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (k === "y" && !typing(e)) { e.preventDefault(); redo(); return; }
+    if (k === "s") { e.preventDefault(); saveProject(e.shiftKey); return; }
+    if (k === "o") { e.preventDefault(); openProject(); return; }
+    if (k === "n" && e.shiftKey) { e.preventDefault(); newProject(); return; }
+    if (k === "enter") { e.preventDefault(); if (!$("#render").disabled) $("#render").click(); return; }
+    return;
+  }
+  if (typing(e) || $("#modal-root").children.length) return;
+  if (e.key === "?") { e.preventDefault(); showKeys(); return; }
+  if (e.key === "p" || e.key === "P") { e.preventDefault(); startPreview(); return; }
+  if (e.target.closest("#clips")) return;           // clip rows handle their own keys
+  if (e.target === $("#wave")) return;
+  if (!cur()) return;
+  if (e.key === " " && !e.target.matches("button")) { e.preventDefault(); video.paused ? video.play() : video.pause(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); video.pause(); video.currentTime = Math.max(0, video.currentTime - (e.shiftKey ? 0.5 : FRAME)); }
   else if (e.key === "ArrowRight") { e.preventDefault(); video.pause(); video.currentTime += e.shiftKey ? 0.5 : FRAME; }
-  else if (e.key === "g" || e.key === "G") { setGoal(video.currentTime); toast(`Goal set at ${fmt(video.currentTime)}`); }
+  else if (e.key === "g" || e.key === "G") setGoal(video.currentTime);
+  else if (e.key === "i" || e.key === "I") setTrim("in");
+  else if (e.key === "o" || e.key === "O") setTrim("out");
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
     const i = S.clips.findIndex((c) => c.id === S.sel) + (e.key === "ArrowUp" ? -1 : 1);
@@ -516,12 +784,13 @@ document.addEventListener("keydown", (e) => {
 
 // ------------------------------------------------------------------ song
 const audio = $("#audio");
-async function loadSong(path, drop) {
+async function loadSong(path, drop, opts = {}) {
   $("#song-empty").classList.add("hidden"); $("#song").classList.add("hidden");
   $("#song-loading").classList.remove("hidden");
   try {
     const r = await api("song", { path });
-    S.song = r.song; S.drop = drop == null ? null : drop;
+    if (!opts.noCheckpoint) checkpoint();
+    S.song = r.song; songCache[r.song.id] = r.song; S.drop = drop == null ? null : drop;
     audio.src = media(S.song.audio);
     showSong();
   } catch (e) {
@@ -533,13 +802,17 @@ async function loadSong(path, drop) {
 }
 function dropTime() { return S.drop != null ? S.drop : S.song ? S.song.drop : 0; }
 function showSong() {
-  const s = S.song;
+  const s = S.song; if (!s) return;
+  $("#song-empty").classList.add("hidden");
   $("#song").classList.remove("hidden");
   $("#song-name").textContent = s.name;
   $("#song-bpm").textContent = Math.round(s.bpm);
   $("#song-len").textContent = mmss(s.duration);
   $("#song-drop").textContent = mmss(dropTime());
   $("#reset-drop").classList.toggle("hidden", S.drop == null);
+  const r = s.rights, box = $("#song-rights");
+  box.classList.toggle("hidden", !r);
+  if (r) { box.className = "rights " + r.level; box.innerHTML = `<span aria-hidden="true">${r.level === "warn" ? "⚠" : r.level === "ok" ? "✓" : "ⓘ"}</span><span>${esc(r.text)}</span>`; }
   drawWave();
 }
 function drawWave() {
@@ -554,7 +827,6 @@ function drawWave() {
     g.fillStyle = (i * bw) < dx ? css.getPropertyValue("--line-strong") : css.getPropertyValue("--accent-2");
     g.fillRect(i * bw, (h - bh) / 2, Math.max(1, bw - devicePixelRatio * .3), bh);
   }
-  // section that the montage will use
   if (S.plan && S.opts.mode === "montage") {
     const a = S.plan.music_start / s.duration * w, b = (S.plan.music_start + S.plan.total) / s.duration * w;
     g.fillStyle = css.getPropertyValue("--tint"); g.fillRect(a, 0, b - a, h);
@@ -563,16 +835,26 @@ function drawWave() {
   g.fillRect(dx - devicePixelRatio, 0, 2 * devicePixelRatio, h);
   g.font = `${800} ${11 * devicePixelRatio}px sans-serif`; g.fillText("DROP", dx + 4 * devicePixelRatio, 13 * devicePixelRatio);
 }
+function setDrop(t) {
+  const s = S.song; if (!s) return;
+  let best = s.beats[0];
+  for (const b of s.beats) if (Math.abs(b - t) < Math.abs(best - t)) best = b;
+  checkpoint("drop"); S.drop = best; showSong(); saveLast(); refreshPlan();
+}
 $("#wave").addEventListener("click", (e) => {
   const s = S.song; if (!s) return;
   const r = $("#wave").getBoundingClientRect();
-  const t = (e.clientX - r.left) / r.width * s.duration;
-  // snap to the nearest beat
-  let best = s.beats[0];
-  for (const b of s.beats) if (Math.abs(b - t) < Math.abs(best - t)) best = b;
-  S.drop = best; showSong(); saveLast(); refreshPlan();
+  setDrop((e.clientX - r.left) / r.width * s.duration);
 });
-$("#reset-drop").addEventListener("click", () => { S.drop = null; showSong(); saveLast(); refreshPlan(); });
+$("#wave").addEventListener("keydown", (e) => {
+  const s = S.song; if (!s) return;
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  e.preventDefault();
+  const beat = 60 / s.bpm * (e.shiftKey ? 4 : 1);
+  setDrop(dropTime() + (e.key === "ArrowLeft" ? -beat : beat));
+  $("#wave").setAttribute("aria-valuetext", "Drop at " + mmss(dropTime()));
+});
+$("#reset-drop").addEventListener("click", () => { checkpoint(); S.drop = null; showSong(); saveLast(); refreshPlan(); });
 $("#play-drop").addEventListener("click", () => {
   if (!audio.paused) { audio.pause(); $("#play-drop").textContent = "▶ Hear the drop"; return; }
   const beat = 60 / S.song.bpm;
@@ -582,39 +864,102 @@ $("#play-drop").addEventListener("click", () => {
 audio.addEventListener("pause", () => { $("#play-drop").textContent = "▶ Hear the drop"; });
 
 // ------------------------------------------------------------------ options
+function renderLooks() {
+  const box = $("#looks"); box.innerHTML = "";
+  const styles = (S.info && S.info.styles) || { "rocket-league": "Rocket League", clean: "Clean" };
+  const add = (v, label, custom) => {
+    const b = document.createElement("button"); b.dataset.v = v; b.textContent = label; b.type = "button";
+    if (custom) b.title = "Your look. Double-click to edit.";
+    b.addEventListener("click", () => { checkpoint(); S.opts.style = v; syncOptions(); saveLast(); refreshPlan(); });
+    if (custom) b.addEventListener("dblclick", () => editLook(v.slice(7)));
+    box.appendChild(b);
+  };
+  Object.entries(styles).forEach(([k, v]) => add(k, v));
+  Object.entries(S.looks || {}).forEach(([id, lk]) => add("custom:" + id, "★ " + lk.name, true));
+  if (S.opts.style.startsWith("custom:") && !(S.looks || {})[S.opts.style.slice(7)]) S.opts.style = "rocket-league";
+}
 function syncOptions() {
   $$("[data-opt]").forEach((g) => {
     const k = g.dataset.opt;
     g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(String(S.opts[k]) === b.dataset.v)));
   });
+  $$("#looks button").forEach((b) => b.setAttribute("aria-pressed", String(S.opts.style === b.dataset.v)));
   $$("[data-vol]").forEach((r) => { r.value = Math.round(S.opts[r.dataset.vol] * 100); r.nextElementSibling.textContent = r.value + "%"; });
-  const montage = S.opts.mode === "montage";
+  const montage = S.opts.mode === "montage", enhance = S.opts.mode === "enhance";
   $$("[data-montage]").forEach((el) => el.classList.toggle("hidden", !montage));
-  $$("[data-montage-only]").forEach((el) => el.classList.toggle("hidden", !montage));
-  const enhance = S.opts.mode === "enhance";
   $$("[data-fx]").forEach((el) => el.classList.toggle("hidden", enhance));
   $("#enhance-note").classList.toggle("hidden", !enhance);
+  $$("#clips .toggle").forEach((el) => el.classList.toggle("hidden", !montage));
   const n = S.clips.length || "", pl = S.clips.length === 1 ? "" : "s";
-  $("#render").textContent = montage ? "Render montage" : enhance ? `Enhance ${n} clip${pl}` : `Render ${n} Short${pl}`;
+  S.renderLabel = montage ? "Render montage" : enhance ? `Enhance ${n} clip${pl}` : `Render ${n} Short${pl}`;
   if (!montage) { $("#plan-wrap").classList.add("hidden"); $("#plan-error").classList.add("hidden"); }
   updateRenderButton();
 }
 $$("[data-opt]").forEach((g) => g.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const k = g.dataset.opt;
+  checkpoint();
   S.opts[k] = k === "beats_per_clip" ? Number(b.dataset.v) : b.dataset.v;
   syncOptions(); saveLast(); refreshPlan();
+  if (k === "mode") renderClips();
 }));
 $$("[data-vol]").forEach((r) => r.addEventListener("input", () => {
+  checkpoint("vol-" + r.dataset.vol);
   S.opts[r.dataset.vol] = Number(r.value) / 100; r.nextElementSibling.textContent = r.value + "%"; saveLast();
 }));
-$("#name").addEventListener("input", (e) => { S.name = e.target.value; saveLast(); });
-$("#out").addEventListener("change", (e) => { S.out = e.target.value; saveLast(); });
+$("#name").addEventListener("input", (e) => { checkpoint("name"); S.name = e.target.value; saveLast(); });
+$("#out").addEventListener("change", (e) => { checkpoint(); S.out = e.target.value; saveLast(); });
+
+// text options
+function syncTextOpts() {
+  $("#title").value = S.opts.title || "";
+  $("#wm-text").value = S.opts.watermark_text || "";
+  $("#captions").checked = !!S.opts.captions;
+  $("#caption-clean").checked = S.opts.caption_clean !== false;
+  const img = S.opts.watermark_image;
+  $("#wm-name").textContent = img ? img.split(/[\\/]/).pop() : "";
+  $("#wm-clear").classList.toggle("hidden", !img);
+  syncCaptions();
+}
+$("#title").addEventListener("input", (e) => { checkpoint("title"); S.opts.title = e.target.value; saveLast(); });
+$("#wm-text").addEventListener("input", (e) => { checkpoint("wm"); S.opts.watermark_text = e.target.value; saveLast(); });
+$("#caption-clean").addEventListener("change", (e) => { checkpoint(); S.opts.caption_clean = e.target.checked; saveLast(); loadHeard(); });
+$("#captions").addEventListener("change", (e) => { checkpoint(); S.opts.captions = e.target.checked; saveLast(); syncCaptions(); loadHeard(); });
+$("#wm-pick").addEventListener("click", async () => {
+  try { const r = await api("pick", { kind: "image" }); if (r.paths.length) setLogo(r.paths[0]); } catch (e) { toast(e.message); }
+});
+function setLogo(path) { checkpoint(); S.opts.watermark_image = path; syncTextOpts(); saveLast(); toast("Logo added. It shows in a corner of every Short."); }
+$("#wm-clear").addEventListener("click", () => { checkpoint(); S.opts.watermark_image = null; syncTextOpts(); saveLast(); });
+
+let capPoll;
+function syncCaptions() {
+  const f = S.info && S.info.features && S.info.features.captions;
+  const box = $("#cap-download");
+  $("#cap-clean-wrap").classList.toggle("hidden", !S.opts.captions);
+  if (!f) { box.classList.add("hidden"); return; }
+  if (!f.available) { box.classList.remove("hidden"); box.textContent = "Captions aren't available in this build."; $("#captions").disabled = true; return; }
+  if (f.ready || !S.opts.captions) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  if (f.downloading) {
+    box.innerHTML = `<span class="spinner"></span> Downloading the speech model… ${Math.round(f.progress * 100)}%`;
+  } else {
+    box.innerHTML = `${f.error ? `<span style="color:var(--bad)">${esc(f.error)}</span><br>` : ""}Captions need a one-time ${f.size_mb} MB download (the speech model). It stays on this computer. <button class="sm" id="cap-dl">Download</button>`;
+    $("#cap-dl").addEventListener("click", async () => { S.info.features.captions = await api("captions", { download: true }); pollCaptions(); syncCaptions(); });
+  }
+}
+async function pollCaptions() {
+  clearTimeout(capPoll);
+  try { S.info.features.captions = await api("captions"); } catch (e) { /* ignore */ }
+  syncCaptions();
+  if (S.info.features.captions.downloading) capPoll = setTimeout(pollCaptions, 700);
+  else if (S.info.features.captions.ready) { toast("Speech model ready. Captions are on."); loadHeard(); updateRenderButton(); }
+}
 
 // ------------------------------------------------------------------ plan
 function reqBody() {
-  return { mode: S.opts.mode, clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, slow: !!c.slow })),
-    song: S.song ? S.song.id : null, opts: { ...S.opts, drop: S.drop }, out: S.out, name: S.name };
+  return { mode: S.opts.mode, clips: S.clips.map((c) => ({ id: c.id, goal: c.goal, slow: !!c.slow, trim_in: c.trim_in || 0,
+      trim_out: c.trim_out || 0, label: c.label || "" })),
+    song: S.song ? S.song.id : null, opts: { ...S.opts, drop: S.drop }, out: S.out, name: S.name, clip: S.sel };
 }
 let planTimer, planSeq = 0;
 function refreshPlan() {
@@ -623,7 +968,7 @@ function refreshPlan() {
   planTimer = setTimeout(async () => {
     const seq = ++planSeq;
     if (S.opts.mode !== "montage" || !S.song || !S.clips.length) {
-      S.plan = null; $("#plan-wrap").classList.add("hidden"); $("#plan-error").classList.add("hidden"); drawWave(); return;
+      S.plan = null; $("#plan-wrap").classList.add("hidden"); $("#plan-error").classList.add("hidden"); drawWave(); updateRenderButton(); return;
     }
     try {
       const r = await api("plan", reqBody());
@@ -631,11 +976,29 @@ function refreshPlan() {
       S.plan = r.plan; $("#plan-error").classList.add("hidden"); showPlan();
     } catch (e) {
       if (seq !== planSeq) return;
-      S.plan = null; $("#plan-wrap").classList.add("hidden");
-      $("#plan-error").textContent = e.message; $("#plan-error").classList.remove("hidden");
+      S.plan = null; $("#plan-wrap").classList.add("hidden"); showFixes(e);
     }
     drawWave(); updateRenderButton();
   }, 250);
+}
+function showFixes(e) {
+  const box = $("#plan-error"); box.classList.remove("hidden");
+  const fixes = (e.data && e.data.fixes) || [];
+  box.innerHTML = `<div>${esc(e.message)}</div>${fixes.length ? `<div class="row"><span class="small muted">Fix it:</span></div>` : ""}`;
+  const row = box.querySelector(".row");
+  fixes.forEach((f) => {
+    const b = document.createElement("button"); b.className = "sm"; b.textContent = f.label;
+    b.addEventListener("click", () => applyFix(f.set));
+    row.appendChild(b);
+  });
+}
+function applyFix(set) {
+  checkpoint();
+  if (set.beats_per_clip) S.opts.beats_per_clip = set.beats_per_clip;
+  if (set.drop != null) S.drop = set.drop;
+  if (set.keep_clips) { S.clips = S.clips.slice(0, set.keep_clips); if (!S.clips.some((c) => c.id === S.sel)) select(S.clips[0].id); }
+  renderClips(); showSong(); syncOptions(); saveLast(); refreshPlan();
+  toast(`Fixed. ${MOD}Z undoes it.`);
 }
 function showPlan() {
   const p = S.plan, box = $("#plan"), notes = $("#plan-notes");
@@ -650,79 +1013,644 @@ function showPlan() {
     box.appendChild(d);
     for (const n of s.notes) { const li = document.createElement("li"); li.textContent = `Clip ${i + 1}: ${n}`; notes.appendChild(li); }
   });
-  $("#plan-total").textContent = `${mmss(p.total)} · white line = goal on the beat`;
+  const plat = S.info && S.info.platforms[S.opts.platform];
+  const over = plat && p.total > plat.max_len + 0.5 ? ` · ⚠ longer than ${plat.label} allows (${mmss(plat.max_len)})` : "";
+  $("#plan-total").textContent = `${mmss(p.total)} · white line = goal on the beat${over}`;
   $("#plan-wrap").classList.remove("hidden");
 }
 
-// ------------------------------------------------------------------ render
+// ------------------------------------------------------------------ render, queue, preview
+function busy() { return S.queue.some((j) => j.status === "running" || j.status === "queued"); }
+function needsCaptionModel() { return S.opts.captions && S.info && !S.info.features.captions.ready; }
 function updateRenderButton() {
-  const running = S.job && S.job.running;
   let hint = "";
   if (!S.clips.length) hint = "Add some clips first.";
   else if (S.opts.mode === "montage" && !S.song) hint = "Choose a song for the montage.";
-  else if (S.opts.mode === "montage" && !S.plan) hint = "";
+  else if (needsCaptionModel()) hint = "Download the speech model for captions first (Style ▸ Captions).";
   else if (S.opts.mode === "singles" && !S.song) hint = "No song: Shorts will use only the clip audio.";
   else if (S.opts.mode === "enhance") hint = "Each clip is saved as its own enhanced copy.";
-  $("#render-hint").textContent = running ? "" : hint;
-  const blocked = !S.clips.length || (S.opts.mode === "montage" && (!S.song || !S.plan));
-  $("#render").disabled = running || blocked;
-  $("#cancel").classList.toggle("hidden", !running);
+  const blocked = !S.clips.length || (S.opts.mode === "montage" && (!S.song || !S.plan)) || needsCaptionModel();
+  $("#render").disabled = blocked;
+  $("#preview-btn").disabled = !S.clips.length || (S.opts.mode === "montage" && (!S.song || !S.plan));
+  $("#render").textContent = busy() ? "Add to queue" : (S.renderLabel || "Render");
+  $("#render-hint").textContent = busy() && !blocked ? "It'll start when the current render is done." : hint;
 }
 $("#render").addEventListener("click", async () => {
   try {
-    await api("start", reqBody());
+    askNotifyPermission();
+    const r = await api("start", { ...reqBody(), snapshot: snapshot() });
+    toast(r.ahead ? `Added to the queue (${r.ahead} ahead).` : "Rendering…");
     poll();
-  } catch (e) { toast(e.message, 7000); }
+  } catch (e) { e.data && e.data.fixes ? showFixes(e) : toast(e.message, 8000); }
 });
-$("#cancel").addEventListener("click", () => api("cancel").catch(() => {}));
+async function startPreview() {
+  if ($("#preview-btn").disabled) { toast($("#plan-error").classList.contains("hidden") ? ($("#render-hint").textContent || "Add clips first.") : "Fix the montage plan first (see Make it)."); return; }
+  try { await api("preview", reqBody()); poll(); } catch (e) { toast(e.message, 7000); }
+}
+$("#preview-btn").addEventListener("click", startPreview);
 
-let pollTimer;
+let pollTimer, prevStatus = {};
 async function poll() {
   clearTimeout(pollTimer);
   try {
     const r = await api("status");
-    S.job = r.job; showJob();
-    if (S.job && S.job.running) pollTimer = setTimeout(poll, 500);
+    S.queue = r.queue; S.preview = r.preview;
+    for (const j of S.queue) {
+      if (prevStatus[j.id] && prevStatus[j.id] !== j.status && ["done", "failed"].includes(j.status)) jobFinished(j);
+      prevStatus[j.id] = j.status;
+    }
+    showQueue(); showPreview();
+    const active = busy() || (S.preview && S.preview.state === "working");
+    if (active) pollTimer = setTimeout(poll, 500);
   } catch (e) { pollTimer = setTimeout(poll, 1500); }
   updateRenderButton();
 }
-function showJob() {
-  const j = S.job, box = $("#job");
-  if (!j) { box.classList.add("hidden"); return; }
-  box.classList.remove("hidden"); box.innerHTML = "";
-  const done = j.items.filter((i) => i.state === "done");
-  j.items.forEach((it) => {
-    const el = document.createElement("div"); el.className = "job-item";
-    const label = { waiting: "Waiting", working: `${Math.round(it.progress * 100)}%`, done: "Done", failed: "Failed", cancelled: "Stopped" }[it.state];
-    el.innerHTML = `<div class="row" style="justify-content:space-between"><b class="lbl"></b><span class="st-${it.state} small" style="font-weight:700">${label}</span></div>
-      ${it.state === "working" || it.state === "waiting" ? `<div class="bar"><div style="width:${it.progress * 100}%"></div></div>` : ""}
-      <div class="muted small det"></div>`;
-    el.querySelector(".lbl").textContent = it.label;
-    el.querySelector(".det").textContent = it.detail || "";
-    box.appendChild(el);
-  });
-  if (!j.running && done.length) {
-    const last = done[done.length - 1];
-    const res = document.createElement("div"); res.className = "result";
-    res.innerHTML = `<div class="player"><video controls playsinline src="${media(last.video)}"></video></div>
-      <div><b>${done.length === 1 ? "Your Short is ready" : `${done.length} Shorts are ready`}</b>
-      <p class="muted small" style="margin:6px 0 12px">Saved in ${j.out.replace(/</g, "&lt;")}</p>
-      <button id="reveal">Show in ${navigator.platform.startsWith("Mac") ? "Finder" : "folder"}</button></div>`;
-    box.appendChild(res);
-    res.querySelector("#reveal").addEventListener("click", () => api("reveal", { path: last.out }));
+function showPreview() {
+  const p = S.preview, box = $("#preview");
+  if (!p || p.state === "cancelled") { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  if (p.state === "working") {
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><b class="small">Quick preview</b><button class="sm ghost" id="pv-stop">Stop</button></div>
+      <div class="bar" style="margin-top:6px"><div style="width:${Math.round(p.progress * 100)}%"></div></div>
+      <div class="muted small" style="margin-top:4px">${esc(p.detail || "")} Small and fast: the final render is sharper.</div>`;
+    $("#pv-stop").addEventListener("click", () => api("preview/cancel").then(poll));
+  } else if (p.state === "failed") {
+    box.innerHTML = `<div class="small" style="color:var(--bad)">Preview failed: ${esc(p.error)}</div>`;
+  } else if (p.state === "done" && box.dataset.shown !== p.id) {
+    box.dataset.shown = p.id;
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><b class="small">Quick preview</b>
+        <span class="row"><label class="toggle"><input type="checkbox" id="pv-safe" ${S.prefs.safe_guides ? "checked" : ""}> Show safe zones</label>
+        <button class="sm ghost" id="pv-close" aria-label="Close preview">✕</button></span></div>
+      <div class="player" style="margin-top:8px">${safeOverlay()}<video controls playsinline autoplay src="${media(p.video)}"></video></div>`;
+    $("#pv-close").addEventListener("click", () => { box.classList.add("hidden"); box.dataset.shown = ""; S.preview = null; });
+    $("#pv-safe").addEventListener("change", (e) => { setPref("safe_guides", e.target.checked); $$(".safe").forEach((s) => s.classList.toggle("hidden", !e.target.checked)); });
   }
 }
+function safeOverlay() {
+  const z = S.info && S.info.platforms[S.opts.platform]; if (!z) return "";
+  const W = 1080, H = 1920, pc = (v, d) => (100 * v / d).toFixed(2) + "%";
+  return `<div class="safe ${S.prefs.safe_guides ? "" : "hidden"}" aria-hidden="true">
+    <div style="left:0;right:0;top:0;height:${pc(z.top, H)}"></div>
+    <div style="left:0;right:0;bottom:0;height:${pc(z.bottom, H)}"></div>
+    <div style="right:0;top:${pc(H * 0.35, H)};bottom:${pc(z.bottom, H)};width:${pc(z.right, W)}"></div>
+    <span style="left:6px;bottom:${pc(z.bottom - 30, H)}">${esc(z.label)} covers the stripes</span></div>`;
+}
+function showQueue() {
+  const box = $("#queue");
+  if (!S.queue.length) { box.classList.add("hidden"); showResult(null); return; }
+  box.classList.remove("hidden"); box.innerHTML = "";
+  const head = document.createElement("div"); head.className = "row"; head.style.justifyContent = "space-between";
+  const waiting = S.queue.filter((j) => j.status === "queued").length;
+  head.innerHTML = `<b class="small">Renders${waiting ? ` · ${waiting} waiting` : ""}</b>`;
+  if (S.queue.some((j) => !["queued", "running"].includes(j.status))) {
+    const c = document.createElement("button"); c.className = "sm ghost"; c.textContent = "Clear finished";
+    c.addEventListener("click", () => api("queue/clear").then(poll)); head.appendChild(c);
+  }
+  box.appendChild(head);
+  const list = document.createElement("div");
+  const newestDone = [...S.queue].reverse().find((j) => j.status !== "running" && j.status !== "queued" && j.items.some((i) => i.state === "done"));
+  [...S.queue].reverse().forEach((j) => {
+    const el = document.createElement("div"); el.className = "job";
+    const status = { queued: "Waiting", running: "Rendering", done: "Done", failed: "Failed", cancelled: "Stopped" }[j.status];
+    el.innerHTML = `<div class="row" style="justify-content:space-between"><b class="lbl"></b>
+      <span class="row"><span class="st-${j.status} small" style="font-weight:700">${status}</span></span></div>
+      ${j.detail ? `<div class="muted small">${esc(j.detail)}</div>` : ""}`;
+    el.querySelector(".lbl").textContent = j.label;
+    if (j.status === "queued" || j.status === "running") {
+      const b = document.createElement("button"); b.className = "sm"; b.textContent = j.status === "queued" ? "Remove" : "Stop";
+      b.addEventListener("click", () => api("cancel", { id: j.id }).then(poll));
+      el.querySelector(".row .row").appendChild(b);
+    }
+    const single = j.items.length === 1;
+    if (single && j.items[0].state !== "working" && j.items[0].detail) {
+      const d = document.createElement("div"); d.className = "small " + (j.items[0].state === "failed" ? "" : "muted");
+      if (j.items[0].state === "failed") d.style.color = "var(--bad)";
+      d.textContent = j.items[0].detail; el.appendChild(d);
+    }
+    j.items.forEach((it) => {
+      if (single && it.state !== "working") return;
+      const d = document.createElement("div"); d.className = "job-item";
+      const label = { waiting: "", working: `${Math.round(it.progress * 100)}%`, done: "✓", failed: "✕", cancelled: "–" }[it.state];
+      d.innerHTML = `<div class="row" style="justify-content:space-between"><span class="small lbl2"></span><span class="small st-${it.state === "working" ? "running" : it.state}" style="font-weight:700">${label}</span></div>
+        ${it.state === "working" ? `<div class="bar"><div style="width:${it.progress * 100}%"></div></div>` : ""}
+        <div class="muted small det"></div>`;
+      d.querySelector(".lbl2").textContent = j.items.length > 1 ? it.label : "";
+      d.querySelector(".det").textContent = it.detail || "";
+      el.appendChild(d);
+    });
+    list.appendChild(el);
+  });
+  box.appendChild(list);
+  showResult(newestDone);
+}
+function showResult(j) {
+  const box = $("#result-box");
+  if (!j) { box.innerHTML = ""; box.dataset.key = ""; return; }
+  const done = j.items.filter((i) => i.state === "done"), last = done[done.length - 1];
+  const key = j.id + ":" + done.length;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = `<div class="result"><div class="player">${safeOverlay()}<video controls playsinline src="${media(last.video)}"></video></div>
+    <div><b>${done.length === 1 ? "Your Short is ready" : `${done.length} Shorts are ready`}</b>
+    <p class="muted small" style="margin:6px 0 12px">Saved in ${esc(j.out)}</p>
+    <div class="row"><button class="reveal">Show in ${IS_MAC ? "Finder" : "folder"}</button>
+    ${S.info && S.info.features.youtube ? `<button class="yt">Upload to YouTube…</button>` : ""}
+    <button class="ghost hist">All renders</button></div></div></div>`;
+  $(".reveal", box).addEventListener("click", () => api("reveal", { path: last.out }));
+  const yt = $(".yt", box); if (yt) yt.addEventListener("click", () => uploadDialogFor(last.out));
+  $(".hist", box).addEventListener("click", showHistory);
+}
+
+// notifications
+function askNotifyPermission() {
+  if (S.prefs.notify && "Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+}
+function chime(ok) {
+  if (!S.prefs.sound) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = ok ? [659.3, 880, 1318.5] : [392, 311.1];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.13;
+      o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.4);
+    });
+  } catch (e) { /* no audio */ }
+}
+function jobFinished(j) {
+  const ok = j.status === "done";
+  const done = j.items.filter((i) => i.state === "done").length;
+  chime(ok);
+  refreshHistoryCount();
+  const msg = ok ? `${j.label}: ${done === 1 ? "your Short is ready" : done + " Shorts are ready"}` : `${j.label}: the render failed`;
+  if (S.prefs.notify && "Notification" in window && Notification.permission === "granted" && document.hidden) {
+    try { const n = new Notification("Kirinuki", { body: msg, silent: true }); n.onclick = () => { window.focus(); n.close(); }; } catch (e) { /* ignore */ }
+  }
+  toast(msg, 5000);
+}
+
+// ------------------------------------------------------------------ modals
+function openModal(html, opts = {}) {
+  const scrim = document.createElement("div"); scrim.className = "scrim";
+  scrim.innerHTML = `<div class="modal ${opts.wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="mt">${html}</div>`;
+  const back = document.activeElement;
+  scrim.addEventListener("mousedown", (e) => { if (e.target === scrim && !opts.sticky) close(); });
+  const modal = scrim.firstElementChild;
+  function close() { scrim.remove(); if (back && back.focus) back.focus(); if (opts.onClose) opts.onClose(); }
+  modal.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const f = $$("button, input, select, textarea, a[href], [tabindex='0']", modal).filter((x) => !x.disabled && x.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  scrim.close = close;
+  $("#modal-root").appendChild(scrim);
+  $$(".x", modal).forEach((b) => b.addEventListener("click", close));
+  setTimeout(() => { const f = $("[autofocus]", modal) || $("button, input", modal); if (f) f.focus(); }, 30);
+  return { el: modal, close };
+}
+function closeTop() {
+  const t = $("#modal-root").lastElementChild;
+  if (t) { t.close(); return true; }
+  if (tourState) { endTour(); return true; }
+  return false;
+}
+const head = (title) => `<div class="modal-head"><h2 id="mt">${title}</h2><button class="ghost x" aria-label="Close">✕</button></div>`;
+
+function showKeys() {
+  const k = (keys, what) => `<span>${keys.map((x) => `<span class="kbd">${x}</span>`).join(" ")}</span><span>${what}</span>`;
+  openModal(head("Keyboard shortcuts") + `<div class="keys">
+    <h4>Clip editor</h4>${k(["Space"], "Play / pause")}${k(["←", "→"], "Back / forward one frame")}${k(["⇧←", "⇧→"], "Half a second")}
+    ${k(["G"], "Set the goal at the playhead")}${k(["I", "O"], "Start / end the clip at the playhead")}${k(["↑", "↓"], "Previous / next clip")}
+    <h4>Clip list</h4>${k(["Enter"], "Select the clip")}${k(["Delete"], "Remove it")}${k(["Alt ↑", "Alt ↓"], "Move it up / down")}
+    <h4>Song</h4>${k(["←", "→"], "On the waveform: move the drop one beat (⇧ four beats)")}
+    <h4>Everywhere</h4>${k([MOD + "Z"], "Undo")}${k([IS_MAC ? "⇧⌘Z" : "Ctrl+Y"], "Redo")}${k(["P"], "Quick preview")}${k([MOD + "Enter"], "Render")}
+    ${k([MOD + "S"], "Save project")}${k([MOD + "O"], "Open project")}${k([(IS_MAC ? "⇧⌘" : "Ctrl+Shift+") + "N"], "New project")}
+    ${k(["?"], "This list")}${k(["Esc"], "Close a window")}</div>`);
+}
+
+// settings
+async function setPref(k, v) {
+  S.prefs[k] = v; applyPrefs();
+  try { await api("settings", { prefs: { [k]: v } }); } catch (e) { toast(e.message); }
+}
+function applyPrefs() {
+  document.documentElement.style.setProperty("--ui-zoom", S.prefs.text_size || 1);
+  document.documentElement.classList.toggle("reduce-motion", !!S.prefs.reduce_motion);
+}
+function showSettings() {
+  const f = S.info.features, p = S.prefs;
+  const seg = (k, vals) => `<div class="segmented" data-pref="${k}">${vals.map(([v, l]) => `<button data-v="${v}" aria-pressed="${String(p[k]) === String(v)}">${l}</button>`).join("")}</div>`;
+  const sw = (k, label) => `<label class="switch"><input type="checkbox" data-pref-check="${k}" ${p[k] ? "checked" : ""}> ${label}</label>`;
+  const m = openModal(head("Settings") + `<div class="settings">
+    <div class="opt"><span class="l">Text size</span>${seg("text_size", [[1, "Normal"], [1.15, "Large"], [1.3, "Larger"]])}</div>
+    <div class="opt"><span class="l">Motion</span>${sw("reduce_motion", "Reduce animations")}</div>
+    <div class="opt"><span class="l">When a render is done</span><div style="display:grid;gap:6px">${sw("sound", "Play a sound")}${sw("notify", "Show a notification (when Kirinuki is in the background)")}</div></div>
+    <div class="opt"><span class="l">Speed</span><div>${sw("gpu", "Use the graphics chip to encode")}
+      <div class="muted small" style="margin-top:4px">${f.gpu ? `Found: ${esc(GPU_NAMES[f.gpu.replace("h264_", "")] || f.gpu)}.` : "No graphics-chip encoder found; the CPU is used."} Montages always render their clips in parallel.</div></div></div>
+    <div class="opt"><span class="l">Window</span><div>${sw("own_window", "Open Kirinuki in its own window")}
+      <div class="muted small" style="margin-top:4px">${f.app_window ? "Uses Chrome or Edge in app mode and remembers its size. Takes effect next time you open Kirinuki." : "Needs Chrome or Edge installed; otherwise Kirinuki opens in your browser."}</div></div></div>
+    <div class="opt"><span class="l">Safe zones</span>${sw("safe_guides", "Show where TikTok/YouTube/Instagram buttons cover previews")}</div>
+    <div class="opt"><span class="l">Updates</span><div>${sw("auto_update", "Check for updates automatically")}
+      <div class="row" style="margin-top:6px"><button class="sm" id="set-check">Check now</button><span class="muted small" id="set-upd"></span></div></div></div>
+    <div class="opt"><span class="l">Captions</span><div class="small muted">${f.captions.ready ? "Speech model installed." : f.captions.available ? `Speech model not downloaded (${f.captions.size_mb} MB, only when you turn captions on).` : "Not available in this build."}</div></div>
+    ${f.youtube ? `<div class="opt"><span class="l">YouTube</span><div id="set-yt"></div></div>` : ""}
+    <div class="opt"><span class="l">Help</span><div class="row"><button class="sm" id="set-tour">Show me around again</button><button class="sm" id="set-keys">Keyboard shortcuts</button></div></div>
+  </div><div class="foot"><button class="x primary" style="padding:8px 20px;font-size:14px">Done</button></div>`);
+  $$("[data-pref]", m.el).forEach((g) => g.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const v = isNaN(Number(b.dataset.v)) ? b.dataset.v : Number(b.dataset.v);
+    setPref(g.dataset.pref, v); $$("button", g).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+  $$("[data-pref-check]", m.el).forEach((c) => c.addEventListener("change", () => setPref(c.dataset.prefCheck, c.checked)));
+  $("#set-check", m.el).addEventListener("click", async () => { $("#set-upd", m.el).textContent = "Checking…"; const u = await checkUpdate(true); $("#set-upd", m.el).textContent = u ? `Version ${u.version} is available.` : f.update_repo ? "You're up to date." : "Updates aren't set up in this build."; });
+  $("#set-tour", m.el).addEventListener("click", () => { m.close(); startTour(); });
+  $("#set-keys", m.el).addEventListener("click", () => { m.close(); showKeys(); });
+  if (f.youtube) renderYouTubeSetting($("#set-yt", m.el));
+}
+
+// history
+async function refreshHistoryCount() {
+  try { const r = await api("history"); const n = r.history.length; const c = $("#history-count"); c.textContent = n; c.classList.toggle("hidden", !n); return r.history; } catch (e) { return []; }
+}
+async function showHistory() {
+  const list = await refreshHistoryCount();
+  const m = openModal(head("Render history") + (list.length ? `<p class="muted small" style="margin:0 0 12px">Every Short you've made, newest first. <b>Edit again</b> brings back the clips, song and settings that made it.</p><div class="hist" id="hist"></div>`
+    : `<div class="empty">Nothing rendered yet. Your finished Shorts will show up here.</div>`), { wide: true });
+  const box = $("#hist", m.el); if (!box) return;
+  list.forEach((h) => {
+    const d = document.createElement("div"); d.className = "hcard";
+    const when = new Date(h.created * 1000);
+    d.innerHTML = `<div class="thumb">${h.thumb ? `<img src="${media(h.thumb)}" alt="">` : ""}</div>
+      <div class="body"><div class="name" title="${esc(h.name)}">${esc(h.name)}</div>
+        <div class="muted small">${when.toLocaleDateString()} ${when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${mmss(h.length)}${h.exists ? "" : " · <span style='color:var(--warn)'>file moved or deleted</span>"}</div>
+        <div class="acts"></div></div>`;
+    const acts = $(".acts", d);
+    const btn = (label, fn, cls = "sm") => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.addEventListener("click", fn); acts.appendChild(b); return b; };
+    if (h.exists) {
+      btn("▶ Play", () => { $(".thumb", d).innerHTML = `<video controls autoplay playsinline src="${media(h.video)}"></video>`; });
+      btn(IS_MAC ? "Finder" : "Folder", () => api("reveal", { path: h.out }));
+    }
+    if (h.snapshot) btn("Edit again", () => { m.close(); loadSnapshot(h.snapshot, { name: null }); toast(`Loaded the edit behind “${h.label}”. Change what you like and render again.`, 6000); });
+    if (h.exists && S.info.features.youtube) btn("YouTube…", () => uploadDialog(h));
+    btn("Remove", async () => { await api("history/remove", { id: h.id }); d.remove(); refreshHistoryCount(); }, "sm ghost");
+    box.appendChild(d);
+  });
+}
+
+// ------------------------------------------------------------------ projects
+function newProject() {
+  if (busy() === false && S.clips.length && S.project.dirty && !confirm("Start a new project? Unsaved changes to this one will be lost (you can still undo).")) return;
+  checkpoint();
+  S.clips = []; S.sel = null; S.song = null; S.drop = null; S.opts = { ...DEFAULT_OPTS }; S.name = "Montage";
+  S.project = { path: null, name: null, dirty: false };
+  refreshAll(); showProjectName(); toast("New project");
+}
+async function saveProject(saveAs) {
+  try {
+    const r = await api("project/save", { data: snapshot(), path: S.project.path, save_as: !!saveAs });
+    if (r.cancelled) return;
+    S.project = { path: r.path, name: r.name, dirty: false }; showProjectName(); loadRecent();
+    toast(`Saved “${r.name}”`);
+  } catch (e) { toast(e.message, 6000); }
+}
+async function openProject(path) {
+  try {
+    const r = await api("project/open", { path: path || null });
+    if (r.cancelled) return;
+    await loadSnapshot(r.data, { name: r.name, path: r.path });
+    if (r.missing.length) toast(`Couldn't find: ${r.missing.join(", ")}. They were moved or deleted.`, 8000);
+    else toast(`Opened “${r.name}”`);
+  } catch (e) { toast(e.message, 6000); }
+}
+async function loadSnapshot(data, proj) {
+  checkpoint();
+  S.clips = []; S.sel = null; S.song = null; S.drop = null;
+  S.opts = { ...DEFAULT_OPTS, ...(data.opts || {}) };
+  S.name = data.name || "Montage"; S.out = data.out || S.out;
+  S.project = { path: proj.path || null, name: proj.name || null, dirty: !proj.path };
+  refreshAll(); showProjectName();
+  if (data.song) await loadSong(data.song, data.drop, { noCheckpoint: true });
+  if (data.clips && data.clips.length) {
+    const restoreMap = {}; data.clips.forEach((c) => { restoreMap[c.path] = c; });
+    await addClips(data.clips.map((c) => c.path), restoreMap, { noCheckpoint: true });
+    const order = data.clips.map((c) => c.path);
+    S.clips.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
+    renderClips(); if (S.clips[0]) select(S.clips[0].id);
+  }
+  S.project.dirty = !proj.path; showProjectName(); refreshPlan();
+}
+function loadRecent() {
+  api("info").then((info) => {
+    const list = info.recent_projects || [];
+    $("#recent").classList.toggle("hidden", !list.length);
+    const box = $("#recent-list"); box.innerHTML = "";
+    list.forEach((p) => {
+      const b = document.createElement("button"); b.setAttribute("role", "menuitem");
+      b.textContent = p.split(/[\\/]/).pop().replace(/\.kirinuki$/i, ""); b.title = p;
+      b.addEventListener("click", () => { closeMenus(); openProject(p); });
+      box.appendChild(b);
+    });
+  }).catch(() => {});
+}
+
+// menus
+function closeMenus() { $$(".menu-list").forEach((m) => m.classList.add("hidden")); $$("[aria-haspopup=menu]").forEach((b) => b.setAttribute("aria-expanded", "false")); }
+function toggleMenu(btn, menu) {
+  const open = menu.classList.contains("hidden"); closeMenus();
+  if (open) { menu.classList.remove("hidden"); btn.setAttribute("aria-expanded", "true"); const f = $("button", menu); if (f) f.focus(); }
+}
+$("#project-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu($("#project-btn"), $("#project-menu")); });
+$("#help-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu($("#help-btn"), $("#help-menu")); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) closeMenus(); });
+$$(".menu-list").forEach((m) => m.addEventListener("keydown", (e) => {
+  const items = $$("button", m); const i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+}));
+$$("[data-k]").forEach((k) => { k.textContent = (k.dataset.k.startsWith("⇧") ? (IS_MAC ? "⇧⌘" : "Ctrl+Shift+") + k.dataset.k.slice(1) : MOD + k.dataset.k); });
+$("#project-menu").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return; closeMenus();
+  ({ new: newProject, open: () => openProject(), save: () => saveProject(false), "save-as": () => saveProject(true) })[b.dataset.act]();
+});
+$("#help-menu").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return; closeMenus();
+  ({ tour: startTour, keys: showKeys, demo: tryDemo, "check-update": () => checkUpdate(true, true) })[b.dataset.act]();
+});
+
+// ------------------------------------------------------------------ dropped files
+let dragDepth = 0;
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+window.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $("#dropzone").classList.remove("hidden"); });
+window.addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("#dropzone").classList.add("hidden"); });
+window.addEventListener("drop", async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; $("#dropzone").classList.add("hidden");
+  const files = Array.from(e.dataTransfer.files || []);
+  if (files.length) await importFiles(files);
+});
+function uploadFile(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `/api/upload?name=${encodeURIComponent(file.name)}`);
+    x.setRequestHeader("X-Token", TOKEN);
+    x.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(ev.loaded / ev.total); };
+    x.onload = () => { try { const d = JSON.parse(x.responseText); d.error ? reject(new Error(d.error)) : resolve(d); } catch (err) { reject(err); } };
+    x.onerror = () => reject(new Error(`${file.name}: copying it in failed.`));
+    x.send(file);
+  });
+}
+async function importFiles(files) {
+  const clips = [], errors = []; let song = null, image = null, project = null;
+  $("#clips-loading").classList.remove("hidden");
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    try {
+      let r = await api("upload-check", { name: f.name, size: f.size });
+      if (!r.kind) { errors.push(`${f.name}: Kirinuki can't use this kind of file.`); continue; }
+      if (!r.path) {
+        r = await uploadFile(f, (p) => { $("#clips-loading-text").textContent = `Copying ${f.name}… ${Math.round(p * 100)}%`; });
+      }
+      ({ clip: () => clips.push(r.path), song: () => { song = r.path; }, image: () => { image = r.path; }, project: () => { project = r.path; } })[r.kind]();
+    } catch (err) { errors.push(err.message); }
+  }
+  $("#clips-loading-text").textContent = "Reading clips and finding the big moment…";
+  $("#clips-loading").classList.add("hidden");
+  if (errors.length) toast(errors.join(" · "), 8000);
+  if (project) return openProject(project);
+  if (song) await loadSong(song);
+  if (image) setLogo(image);
+  if (clips.length) await addClips(clips);
+}
+
+// ------------------------------------------------------------------ sample clips + tour
+async function tryDemo() {
+  $("#clips-loading").classList.remove("hidden");
+  $("#clips-loading-text").textContent = "Making sample clips and a sample song (a few seconds)…";
+  try {
+    const r = await api("demo");
+    await loadSong(r.song);
+    await addClips(r.clips);
+    toast("Sample clips loaded. Press ▶ Quick preview to see the edit.", 6000);
+  } catch (e) { toast(e.message, 7000); }
+  $("#clips-loading-text").textContent = "Reading clips and finding the big moment…";
+  $("#clips-loading").classList.add("hidden");
+}
+$("#try-demo").addEventListener("click", tryDemo);
+
+const TOUR = [
+  { sel: "#card-clips", title: "1 · Add your clips", text: "Click Add clips… or drop video files onto this window. Kirinuki listens for the crowd and finds the goal in each one." },
+  { sel: "#editor-card", title: "2 · Check the goal", text: "Pick a clip to see where its goal was found. Move it with G, trim the clip with I and O, and add text that pops up on the goal." },
+  { sel: "#card-song", title: "3 · Choose the song", text: "The beat and the drop are found for you. The first goal lands right on the drop. Click the waveform to move it." },
+  { sel: "#card-style", title: "4 · Pick a style", text: "Choose a look (or make your own), where you'll post it, and add a title, captions or your channel name." },
+  { sel: "#card-make", title: "5 · Preview and render", text: "Quick preview shows the edit in seconds. Render makes the full 1080×1920, 60 fps Short. Queue as many as you like." },
+];
+let tourState = null;
+function startTour() {
+  endTour();
+  tourState = { i: 0, hole: document.createElement("div"), pop: document.createElement("div") };
+  tourState.hole.className = "tour-hole"; tourState.pop.className = "tour-pop";
+  tourState.pop.setAttribute("role", "dialog"); tourState.pop.setAttribute("aria-live", "polite");
+  document.body.append(tourState.hole, tourState.pop);
+  tourState.ro = new ResizeObserver(() => placeTour());
+  showTourStep();
+  window.addEventListener("resize", placeTour);
+  window.addEventListener("scroll", placeTour, true);
+}
+function placeTour() {
+  if (!tourState || !tourState.el) return;
+  const r = tourState.el.getBoundingClientRect(), pad = 8, p = tourState.pop;
+  Object.assign(tourState.hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
+  const below = r.bottom + 16 + p.offsetHeight < innerHeight;
+  p.style.left = Math.max(12, Math.min(innerWidth - p.offsetWidth - 12, r.left)) + "px";
+  p.style.top = (below ? r.bottom + 16 : Math.max(12, Math.min(innerHeight - p.offsetHeight - 12, r.top + 16))) + "px";
+}
+function showTourStep() {
+  if (!tourState) return;
+  const st = TOUR[tourState.i], el = $(st.sel);
+  tourState.ro.disconnect(); tourState.el = el; tourState.ro.observe(el);
+  el.scrollIntoView({ block: "center", behavior: S.prefs.reduce_motion ? "auto" : "smooth" });
+  setTimeout(() => {
+    if (!tourState) return;
+    const p = tourState.pop;
+    p.innerHTML = `<h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
+      ${tourState.i === 0 && !S.clips.length ? `<p><button class="sm" id="tour-demo">▶ Load sample clips to try it</button></p>` : ""}
+      <div class="row"><button class="ghost sm" id="tour-skip">Skip tour</button><span class="row">
+      ${tourState.i ? `<button class="sm" id="tour-back">Back</button>` : ""}
+      <button class="sm primary" style="padding:6px 16px;font-size:13px" id="tour-next">${tourState.i === TOUR.length - 1 ? "Done" : "Next"}</button></span></div>`;
+    placeTour();
+    $("#tour-next").addEventListener("click", () => { if (tourState.i === TOUR.length - 1) endTour(); else { tourState.i++; showTourStep(); } });
+    $("#tour-skip").addEventListener("click", endTour);
+    const back = $("#tour-back"); if (back) back.addEventListener("click", () => { tourState.i--; showTourStep(); });
+    const demo = $("#tour-demo"); if (demo) demo.addEventListener("click", () => { tryDemo(); tourState.i++; showTourStep(); });
+    $("#tour-next").focus();
+  }, S.prefs.reduce_motion ? 0 : 250);
+}
+function endTour() {
+  if (!tourState) return;
+  tourState.ro.disconnect(); tourState.hole.remove(); tourState.pop.remove(); tourState = null;
+  window.removeEventListener("resize", placeTour);
+  window.removeEventListener("scroll", placeTour, true);
+  if (!S.prefs.tour_done) setPref("tour_done", true);
+}
+
+// ------------------------------------------------------------------ updates
+function mdLite(md) {
+  return md.split(/\r?\n/).map((l) => {
+    const t = esc(l).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+    if (/^#{1,6}\s/.test(l)) return `<h4>${t.replace(/^#+\s*/, "")}</h4>`;
+    if (/^\s*[-*]\s/.test(l)) return `<li>${t.replace(/^\s*[-*]\s/, "")}</li>`;
+    return t ? `<p style="margin:4px 0">${t}</p>` : "";
+  }).join("").replace(/(<li>.*?<\/li>)+/g, (m) => `<ul>${m}</ul>`);
+}
+function showUpdateButton(u) {
+  const b = $("#update");
+  b.classList.toggle("hidden", !u || u.skipped);
+  if (u) b.textContent = `⬆ Update to ${u.version}`;
+}
+async function checkUpdate(force, announce) {
+  try {
+    const r = await api("update", { action: force ? "check" : "status" });
+    showUpdateButton(r.update);
+    if (announce) {
+      if (r.update) showUpdate(r.update);
+      else toast(S.info.features.update_repo ? "You're on the newest version." : "Updates aren't set up in this build.");
+    }
+    return r.update;
+  } catch (e) { if (announce) toast(e.message); return null; }
+}
+function showUpdate(u) {
+  const m = openModal(head(`Kirinuki ${esc(u.version)} is ready`) + `
+    <p class="muted small" style="margin:0 0 10px">You have ${esc(S.info.version)}. ${u.published ? "Released " + new Date(u.published).toLocaleDateString() + "." : ""}</p>
+    ${u.notes ? `<div class="notes-md">${mdLite(u.notes)}</div>` : ""}
+    <div id="upd-progress" class="hidden" style="margin-top:14px"><div class="bar"><div></div></div><div class="muted small" id="upd-phase" style="margin-top:6px"></div></div>
+    <div class="foot" id="upd-foot"><button class="ghost" id="upd-skip">Skip this version</button><button class="x">Later</button>
+      <button class="primary" id="upd-go" style="padding:8px 20px;font-size:14px">${u.can_install ? "Install and restart" : "Download"}</button></div>`);
+  $("#upd-skip", m.el).addEventListener("click", async () => { await api("update", { action: "skip" }); showUpdateButton(null); m.close(); toast("Skipped. You'll hear about the next version."); });
+  $("#upd-go", m.el).addEventListener("click", async () => {
+    if (busy() && !confirm("A render is running. Installing restarts Kirinuki and stops it. Install anyway?")) return;
+    try {
+      const r = await api("update", { action: "install" });
+      if (r.opened) { m.close(); toast("Opened the download page in your browser."); return; }
+      $("#upd-foot", m.el).classList.add("hidden"); $("#upd-progress", m.el).classList.remove("hidden");
+      pollUpdate(m);
+    } catch (e) { toast(e.message, 7000); }
+  });
+}
+async function pollUpdate(m) {
+  let r;
+  try { r = await api("update", { action: "status" }); } catch (e) { r = { phase: "restarting" }; }
+  const bar = $("#upd-progress .bar div", m.el), ph = $("#upd-phase", m.el);
+  bar.style.width = Math.round((r.progress || 0) * 100) + "%";
+  ph.textContent = { downloading: `Downloading… ${Math.round((r.progress || 0) * 100)}%`, verifying: "Checking the download…",
+    installing: "Installing…", restarting: "Restarting Kirinuki…", error: r.error || "Something went wrong." }[r.phase] || "";
+  if (r.phase === "error") { ph.style.color = "var(--bad)"; $("#upd-foot", m.el).classList.remove("hidden"); return; }
+  if (r.phase === "restarting") {
+    setTimeout(() => { document.body.innerHTML = `<main><h1>Kiri<span style="color:var(--accent)">nuki</span> is updating.</h1><p class="muted">It reopens by itself in a moment. You can close this window.</p></main>`; }, 1200);
+    return;
+  }
+  setTimeout(() => pollUpdate(m), 500);
+}
+$("#update").addEventListener("click", async () => { const u = await checkUpdate(false); if (u) showUpdate(u); });
+
+// ------------------------------------------------------------------ YouTube
+function renderYouTubeSetting(box) {
+  api("youtube").then((y) => {
+    box.innerHTML = y.connected ? `<div class="row"><span class="small">Connected${y.channel ? ` to <b>${esc(y.channel)}</b>` : ""}.</span><button class="sm ghost" id="yt-off">Disconnect</button></div>`
+      : `<div class="row"><button class="sm" id="yt-on">Connect your channel…</button><span class="muted small">Opens Google's sign-in page.</span></div>`;
+    const on = $("#yt-on", box), off = $("#yt-off", box);
+    if (on) on.addEventListener("click", async () => { await api("youtube", { action: "connect" }); toast("Finish signing in in your browser, then come back.", 6000); waitForYouTube(box); });
+    if (off) off.addEventListener("click", async () => { await api("youtube", { action: "disconnect" }); renderYouTubeSetting(box); });
+  });
+}
+function waitForYouTube(box, n = 0) {
+  api("youtube").then((y) => { if (y.connected) { renderYouTubeSetting(box); toast("YouTube channel connected."); } else if (n < 150 && document.body.contains(box)) setTimeout(() => waitForYouTube(box, n + 1), 2000); });
+}
+async function uploadDialogFor(out) {
+  const hist = await refreshHistoryCount();
+  const h = hist.find((x) => x.out === out); if (h) uploadDialog(h); else toast("That video isn't in the render history.");
+}
+async function uploadDialog(h) {
+  const y = await api("youtube");
+  const m = openModal(head("Upload to YouTube") + `
+    <div id="yt-acct" style="margin-bottom:10px"></div>
+    <div class="opt"><label class="l" for="yt-title">Title</label><input type="text" id="yt-title" maxlength="100" value="${esc(h.label.replace(/\.[^.]+$/, ""))}"></div>
+    <div class="opt"><label class="l" for="yt-desc">Description</label><textarea id="yt-desc" maxlength="4900" placeholder="#Shorts is added for you"></textarea></div>
+    <div class="opt"><label class="l" for="yt-tags">Tags</label><input type="text" id="yt-tags" placeholder="rocket league, goals, clutch"></div>
+    <div class="opt"><span class="l">Who can watch</span><div class="segmented" id="yt-priv"><button data-v="private" aria-pressed="true">Private</button><button data-v="unlisted" aria-pressed="false">Unlisted</button><button data-v="public" aria-pressed="false">Public</button></div></div>
+    <p class="muted small">Tip: upload as Private, check it in YouTube Studio, then make it public there.</p>
+    <div id="yt-progress" class="hidden"><div class="bar"><div></div></div><div class="small muted" id="yt-msg" style="margin-top:6px"></div></div>
+    <div class="foot" id="yt-foot"><button class="x">Cancel</button><button class="primary" id="yt-go" style="padding:8px 20px;font-size:14px" ${y.connected ? "" : "disabled"}>Upload</button></div>`);
+  renderYouTubeSetting($("#yt-acct", m.el));
+  if (!y.connected) { const iv = setInterval(async () => { if (!document.body.contains(m.el)) return clearInterval(iv); const s = await api("youtube"); if (s.connected) { $("#yt-go", m.el).disabled = false; clearInterval(iv); } }, 2000); }
+  let priv = "private";
+  $("#yt-priv", m.el).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; priv = b.dataset.v; $$("#yt-priv button", m.el).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
+  $("#yt-go", m.el).addEventListener("click", async () => {
+    try {
+      const r = await api("youtube", { action: "upload", history: h.id, title: $("#yt-title", m.el).value, description: $("#yt-desc", m.el).value,
+        tags: $("#yt-tags", m.el).value.split(","), privacy: priv });
+      $("#yt-foot", m.el).classList.add("hidden"); $("#yt-progress", m.el).classList.remove("hidden");
+      const tick = async () => {
+        const s = await api("youtube"); const u = s.uploads[r.upload]; if (!u) return;
+        $("#yt-progress .bar div", m.el).style.width = Math.round(u.progress * 100) + "%";
+        if (u.state === "done") { $("#yt-msg", m.el).innerHTML = `Uploaded! ${u.url ? `<a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a>` : ""}`; chime(true); return; }
+        if (u.state === "failed") { $("#yt-msg", m.el).innerHTML = `<span style="color:var(--bad)">${esc(u.error)}</span>`; $("#yt-foot", m.el).classList.remove("hidden"); return; }
+        $("#yt-msg", m.el).textContent = `Uploading… ${Math.round(u.progress * 100)}%`;
+        setTimeout(tick, 800);
+      };
+      tick();
+    } catch (e) { toast(e.message, 7000); }
+  });
+}
+
+// ------------------------------------------------------------------ custom looks
+function editLook(id) {
+  const saved = id && S.looks[id];
+  const info = S.info, knobs = info.knobs;
+  const base = saved ? saved.base : (S.opts.style.startsWith("custom:") ? "clean" : S.opts.style);
+  let val = saved ? { ...info.preset_knobs[base], ...Object.fromEntries(Object.entries(saved.knobs).filter(([, v]) => v != null)) } : { ...info.preset_knobs[base] };
+  const names = { contrast: "Contrast", saturation: "Colour", brightness: "Brightness", warmth: "Teal ↔ orange", sharpen: "Sharpen",
+    grain: "Film grain", zoom: "Goal zoom", flash: "Goal flash", shake: "Goal shake" };
+  const step = (k) => (k === "grain" || k === "shake" ? 1 : 0.01);
+  const m = openModal(head(saved ? `Edit “${esc(saved.name)}”` : "Make your own look") + `
+    <div class="opt"><label class="l" for="lk-name">Name</label><input type="text" id="lk-name" maxlength="30" value="${esc(saved ? saved.name : "My look")}"></div>
+    <div class="opt"><span class="l">Start from</span><select id="lk-base">${Object.entries(info.styles).map(([k, v]) => `<option value="${k}" ${k === base ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
+    <div class="knobs" style="margin-top:10px" id="lk-knobs"></div>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="lk-vig" ${val.vignette ? "checked" : ""}> Dark corners (vignette)</label>
+    <div class="foot">${saved ? `<button class="ghost" id="lk-del" style="margin-right:auto;color:var(--bad)">Delete</button>` : ""}<button class="x">Cancel</button>
+      <button id="lk-prev">Save and preview</button><button class="primary" id="lk-save" style="padding:8px 20px;font-size:14px">Save look</button></div>`);
+  const draw = () => {
+    const box = $("#lk-knobs", m.el); box.innerHTML = "";
+    Object.entries(knobs).forEach(([k, [lo, hi]]) => {
+      box.insertAdjacentHTML("beforeend", `<label for="lk-${k}">${names[k]}</label><input type="range" id="lk-${k}" min="${lo}" max="${hi}" step="${step(k)}" value="${val[k]}"><output>${Number(val[k]).toFixed(step(k) === 1 ? 0 : 2)}</output>`);
+      const r = $(`#lk-${k}`, box); r.addEventListener("input", () => { val[k] = Number(r.value); r.nextElementSibling.textContent = Number(r.value).toFixed(step(k) === 1 ? 0 : 2); });
+    });
+  };
+  draw();
+  $("#lk-base", m.el).addEventListener("change", (e) => { val = { ...info.preset_knobs[e.target.value] }; $("#lk-vig", m.el).checked = !!val.vignette; draw(); });
+  const save = async () => {
+    const r = await api("settings", { look: { id: id || null, name: $("#lk-name", m.el).value, base: $("#lk-base", m.el).value, knobs: { ...val, vignette: $("#lk-vig", m.el).checked } } });
+    S.looks = r.looks; checkpoint(); S.opts.style = "custom:" + r.id; renderLooks(); syncOptions(); saveLast(); m.close(); return r;
+  };
+  $("#lk-save", m.el).addEventListener("click", async () => { await save(); toast("Look saved. Double-click it to edit."); });
+  $("#lk-prev", m.el).addEventListener("click", async () => { await save(); startPreview(); });
+  const del = $("#lk-del", m.el);
+  if (del) del.addEventListener("click", async () => { const r = await api("settings", { look: { delete: id } }); S.looks = r.looks; if (S.opts.style === "custom:" + id) S.opts.style = "rocket-league"; renderLooks(); syncOptions(); saveLast(); m.close(); });
+}
+$("#edit-look").addEventListener("click", () => editLook(null));
 
 // ------------------------------------------------------------------ pickers, header
 $("#add-clips").addEventListener("click", async () => {
   try { const r = await api("pick", { kind: "clips" }); await addClips(r.paths); } catch (e) { toast(e.message); }
 });
-$("#clear-clips").addEventListener("click", () => { S.clips = []; S.sel = null; showEditor(); renderClips(); saveLast(); refreshPlan(); });
+$("#clear-clips").addEventListener("click", () => { checkpoint(); S.clips = []; S.sel = null; showEditor(); renderClips(); saveLast(); refreshPlan(); toast(`Cleared. ${MOD}Z brings them back.`); });
 $("#pick-song").addEventListener("click", async () => {
   try { const r = await api("pick", { kind: "song" }); if (r.paths.length) await loadSong(r.paths[0]); } catch (e) { toast(e.message); }
 });
 $("#pick-out").addEventListener("click", async () => {
-  try { const r = await api("pick", { kind: "folder", start: S.out }); if (r.paths.length) { S.out = r.paths[0]; $("#out").value = S.out; saveLast(); } } catch (e) { toast(e.message); }
+  try { const r = await api("pick", { kind: "folder", start: S.out }); if (r.paths.length) { checkpoint(); S.out = r.paths[0]; $("#out").value = S.out; saveLast(); } } catch (e) { toast(e.message); }
 });
 $$("[data-theme-btn]").forEach((b) => b.addEventListener("click", () => {
   document.documentElement.setAttribute("data-theme", b.dataset.themeBtn); syncTheme();
@@ -732,45 +1660,69 @@ function syncTheme() {
   const t = document.documentElement.getAttribute("data-theme");
   $$("[data-theme-btn]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeBtn === t)));
 }
+$("#undo").addEventListener("click", undo);
+$("#redo").addEventListener("click", redo);
+$("#history-btn").addEventListener("click", showHistory);
+$("#settings-btn").addEventListener("click", showSettings);
 $("#quit").addEventListener("click", async () => {
-  if (S.job && S.job.running && !confirm("A render is running. Quit anyway?")) return;
+  if (busy() && !confirm("A render is running. Quit anyway?")) return;
+  if (S.project.path && S.project.dirty && !confirm("Your project has unsaved changes. Quit anyway?")) return;
   await api("quit").catch(() => {});
-  document.body.innerHTML = `<main><h1>Kiri<span style="color:var(--accent)">nuki</span> is closed.</h1><p class="muted">You can close this tab. Open the app again any time.</p></main>`;
+  document.body.innerHTML = `<main><h1>Kiri<span style="color:var(--accent)">nuki</span> is closed.</h1><p class="muted">You can close this window. Open the app again any time.</p></main>`;
+  if (APP_WINDOW) setTimeout(() => window.close(), 600);
 });
+
+// remember the window's size and place (app-mode window only)
+let geomTimer, lastGeom = "";
+function saveGeom() {
+  const g = { w: outerWidth, h: outerHeight, x: screenX, y: screenY }, key = JSON.stringify(g);
+  if (key === lastGeom) return; lastGeom = key;
+  clearTimeout(geomTimer); geomTimer = setTimeout(() => api("settings", { window: g }).catch(() => {}), 800);
+}
+if (APP_WINDOW) { window.addEventListener("resize", saveGeom); setInterval(saveGeom, 3000); }
 
 // ------------------------------------------------------------------ start
 (async function init() {
-  syncTheme(); syncOptions();
+  syncTheme();
   try {
     const info = await api("info");
+    S.info = info; S.prefs = info.prefs; S.looks = info.looks || {};
+    applyPrefs(); renderLooks();
     $("#version").textContent = `v${info.version}`;
     if (info.missing.length) {
       $("#tools-missing").textContent = `Missing: ${info.missing.join(", ")}. Reinstall Kirinuki (it includes FFmpeg).`;
       $("#tools-missing").classList.remove("hidden");
     }
-    if (info.update) { const u = $("#update"); u.href = info.update.url; u.textContent = `Update ${info.update.version} available`; u.classList.remove("hidden"); }
+    if (!info.features.text) { $("#no-text").classList.remove("hidden"); $("#text-opts").classList.add("hidden"); $("#label-wrap").classList.add("hidden"); }
+    showUpdateButton(info.update);
+    if (APP_WINDOW && info.window && info.window.w) { try { resizeTo(info.window.w, info.window.h); if (info.window.x != null) moveTo(info.window.x, info.window.y); } catch (e) { /* not allowed */ } }
     S.out = info.default_out;
     const last = info.last;
     if (last) {
       Object.assign(S.opts, last.opts || {});
+      if (!info.features.text) { S.opts.title = ""; S.opts.captions = false; S.opts.watermark_text = ""; }
       S.out = last.out || S.out; S.name = last.name || S.name;
       $("#name").value = S.name;
-      syncOptions();
-      if (last.song) loadSong(last.song, last.drop);
+      if (last.song) loadSong(last.song, last.drop, { noCheckpoint: true });
       if (last.clips && last.clips.length) {
-        const restore = {}; last.clips.forEach((c) => { restore[c.path] = c; });
-        await addClips(last.clips.map((c) => c.path), restore);
-        // keep the saved order
+        const restoreMap = {}; last.clips.forEach((c) => { restoreMap[c.path] = c; });
+        await addClips(last.clips.map((c) => c.path), restoreMap, { noCheckpoint: true });
         const order = last.clips.map((c) => c.path);
         S.clips.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
         renderClips();
       }
     }
+    renderLooks(); syncOptions(); syncTextOpts();
     $("#out").value = S.out;
-    const st = await api("status"); S.job = st.job; showJob(); if (S.job && S.job.running) poll();
+    refreshHistoryCount(); loadRecent();
+    poll();
+    if (info.features.captions.downloading) pollCaptions();
+    if (!info.prefs.tour_done) setTimeout(startTour, 600);
+    setTimeout(() => api("info").then((i) => { S.info.features.gpu = i.features.gpu; }).catch(() => {}), 4000);
   } catch (e) { toast(e.message, 6000); }
-  refreshPlan();
+  refreshPlan(); syncUndo();
   setInterval(() => api("ping").catch(() => {}), 60000);
+  setInterval(() => checkUpdate(false), 30 * 60000);
 })();
 </script>
 </body>

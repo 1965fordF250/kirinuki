@@ -3,7 +3,11 @@
 Listens on 127.0.0.1 only. Every API call must carry the random per-launch token and a
 matching Host header, so other websites can't drive it. Media (clip previews, thumbnails,
 the song, finished videos) is served only for files the user picked or the app made.
-The server opens the browser on start and quits after 15 idle minutes (never mid-render).
+The server opens the app window on start and quits after 15 idle minutes (never mid-render).
+
+Renders go through a queue: one job runs at a time, the rest wait their turn. Every
+finished video is added to the render history, together with the edit that made it, so it
+can be opened again and re-rendered with changes.
 """
 import hashlib
 import json
@@ -24,16 +28,23 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import APP_NAME, REPO, __version__, beats, engine, system
+from . import APP_NAME, __version__, beats, captions, demo, engine, system, updater, youtube
 
 IDLE_LIMIT = 15 * 60
 TOKEN = secrets.token_urlsafe(18)
 THEMES = ("light", "dark", "blue")
+HISTORY_MAX = 200
+UPLOAD_MAX = 16 * 1024 ** 3
 log = logging.getLogger("kirinuki")
 
-state = {"last_seen": time.time(), "job": None, "update": None,
-         "clips": {}, "songs": {}, "media": {}}
+state = {"last_seen": time.time(), "queue": [], "clips": {}, "songs": {}, "media": {}, "preview": None,
+         "base": None, "server": None}
 lock = threading.Lock()
+wake = threading.Event()
+
+PREFS = {"text_size": (1.0, 1.15, 1.3), "sound": (True, False), "notify": (True, False), "gpu": (True, False),
+         "auto_update": (True, False), "own_window": (True, False), "reduce_motion": (False, True),
+         "safe_guides": (True, False), "tour_done": (False, True)}
 
 
 def _setup_logging():
@@ -62,10 +73,26 @@ def _cache_dir(name):
 
 
 # ------------------------------------------------------------------ clips and songs
+def describe_clip(info):
+    """A friendly one-liner about the clip's format, e.g. '4K · 30 fps · 16:9, will be zoomed'."""
+    w, h = info["width"], info["height"]
+    long_side = max(w, h)
+    res = "4K" if long_side >= 3800 else "1440p" if long_side >= 2500 else "1080p" if long_side >= 1900 \
+        else "720p" if long_side >= 1270 else f"{min(w, h)}p"
+    fps = info.get("fps")
+    bits = [res] + ([f"{round(fps)} fps"] if fps else []) + ["9:16" if info["vertical"] else "16:9"]
+    tips = []
+    if long_side < 1270:
+        tips.append("low resolution, it may look soft")
+    if fps and fps < 50:
+        tips.append("under 60 fps, motion is smoothed to 60")
+    return " · ".join(bits), tips
+
+
 def add_clip(path):
     path = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(path):
-        raise ValueError(f"File not found: {path}")
+        raise ValueError("That file isn't there any more (moved or deleted?).")
     st = os.stat(path)
     cid = _id(f"{path}|{st.st_size}|{int(st.st_mtime)}")
     with lock:
@@ -87,8 +114,10 @@ def add_clip(path):
         prev = os.path.join(_cache_dir("previews"), cid + ".mp4")
         if os.path.exists(prev) or engine.browser_preview(path, prev):
             playable = prev
+    summary, tips = describe_clip(info)
     clip = {"id": cid, "path": path, "name": os.path.basename(path), "info": info,
             "goal": round(goal, 2), "confidence": round(conf, 2), "goal_source": how,
+            "summary": summary, "tips": tips,
             "thumb": register_media(thumb) if os.path.exists(thumb) else None,
             "video": register_media(playable)}
     with lock:
@@ -96,10 +125,56 @@ def add_clip(path):
     return clip
 
 
+def friendly_clip_error(path, e):
+    name = os.path.basename(path)
+    msg = str(e)
+    if "Not a video" in msg or "No video" in msg:
+        ext = os.path.splitext(name)[1].lower()
+        if ext in system.AUDIO_EXTS:
+            return f"{name} is a song, not a clip. Drop it on the Song card instead."
+        return f"{name} isn't a video Kirinuki can read. Is it still downloading, or a different kind of file?"
+    return f"{name}: {msg}"
+
+
+SAFE_HINTS = ("ncs", "nocopyrightsounds", "no copyright", "royalty free", "royalty-free", "creative commons",
+              "cc-by", "cc by", "copyright free", "epidemic sound", "artlist", "streambeats", "pixabay")
+
+
+def song_rights(path, tags):
+    """Best guess at whether YouTube may claim this song. Never a promise either way."""
+    if os.path.dirname(os.path.abspath(path)) == os.path.join(system.data_dir(), "demo"):
+        return {"level": "ok", "text": "Kirinuki's own sample song: free to use."}
+    text = " ".join([os.path.basename(path)] + [str(v) for v in tags.values()]).lower()
+    if any(h in text for h in SAFE_HINTS):
+        return {"level": "ok", "text": "Looks like royalty-free music. Check its licence and credit the artist "
+                                       "if it asks you to."}
+    isrc = tags.get("tsrc") or tags.get("isrc")
+    label = tags.get("publisher") or tags.get("label") or tags.get("copyright")
+    artist = tags.get("artist") or tags.get("album_artist")
+    who = f" by {artist}" if artist else ""
+    if isrc or label or (artist and tags.get("album")):
+        return {"level": "warn", "text": f"This looks like a released song{who}. YouTube may put a copyright "
+                                         "claim on your Short (the ads money goes to the label) or mute it. "
+                                         "Royalty-free music avoids that."}
+    return {"level": "unknown", "text": "Can't tell whether this song is copyrighted. If it's from a label, "
+                                        "YouTube may claim or mute your Short."}
+
+
+def _tags(path):
+    try:
+        p = system.run([system.tool("ffprobe"), "-v", "error", "-show_entries", "format_tags", "-of", "json", path])
+        tags = (json.loads(p.stdout or "{}").get("format") or {}).get("tags") or {}
+        return {str(k).lower(): v for k, v in tags.items()}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def add_song(path):
     path = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(path):
-        raise ValueError(f"File not found: {path}")
+        raise ValueError("That song isn't there any more (moved or deleted?).")
+    if os.path.splitext(path)[1].lower() in system.VIDEO_EXTS and not path.lower().endswith(".m4a"):
+        pass                                             # a video's soundtrack works as a song too
     st = os.stat(path)
     sid = _id(f"{path}|{st.st_size}|{int(st.st_mtime)}")
     with lock:
@@ -118,24 +193,31 @@ def add_song(path):
         with open(cache, "w", encoding="utf-8") as fh:
             json.dump(an, fh)
     song = {"id": sid, "path": path, "name": os.path.splitext(os.path.basename(path))[0],
-            "audio": register_media(path), **an}
+            "audio": register_media(path), "rights": song_rights(path, _tags(path)), **an}
     with lock:
         state["songs"][sid] = song
     return song
 
 
 def _clip_list(items):
-    """UI clip entries [{id, goal, slow}] -> engine clip dicts."""
+    """UI clip entries [{id, goal, slow, trim_in, trim_out, label}] -> engine clip dicts."""
     out = []
     for it in items:
         c = state["clips"].get(it.get("id"))
         if not c:
             raise ValueError("A clip is no longer loaded. Remove it and add it again.")
+        d = c["info"]["duration"]
         goal = float(it.get("goal", c["goal"]))
-        if not 0 <= goal <= c["info"]["duration"]:
+        if not 0 <= goal <= d:
             raise ValueError(f"The goal time for {c['name']} is outside the clip.")
-        out.append({"path": c["path"], "name": c["name"], "info": c["info"], "goal": goal,
-                    "slow": bool(it.get("slow"))})
+        t_in = max(0.0, min(d, float(it.get("trim_in") or 0)))
+        t_out = float(it.get("trim_out") or d)
+        t_out = d if t_out <= 0 else max(t_in + 0.2, min(d, t_out))
+        if not t_in <= goal <= t_out:
+            raise ValueError(f"The goal in {c['name']} is outside its trimmed part. Move the goal or the trim.")
+        out.append({"id": c["id"], "path": c["path"], "name": c["name"], "info": c["info"], "goal": goal,
+                    "slow": bool(it.get("slow")), "trim_in": t_in, "trim_out": t_out,
+                    "label": str(it.get("label") or "")[:40]})
     return out
 
 
@@ -152,20 +234,42 @@ def _song(body):
 def _opts(body):
     o = body.get("opts") or {}
     style = o.get("style", "rocket-league")
-    if style not in engine.STYLES:
-        raise ValueError("unknown style")
+    look = None
+    if str(style).startswith("custom:"):
+        saved = load_settings().get("looks", {}).get(style[7:])
+        if not saved:
+            raise ValueError("That custom look was deleted. Pick another look.")
+        look = engine.custom_look(saved.get("knobs", {}), saved.get("base", "clean"))
+    elif style not in engine.STYLES:
+        raise ValueError("unknown look")
     layout = o.get("layout", "zoom")
     if layout not in ("zoom", "fit"):
         raise ValueError("unknown layout")
-    out = {"style": style, "layout": layout,
+    platform = o.get("platform", "all")
+    if platform not in engine.SAFE:
+        raise ValueError("unknown platform")
+    pos = o.get("watermark_pos", "top-left")
+    if pos not in ("top-left", "top-right", "bottom-left"):
+        pos = "top-left"
+    img = str(o.get("watermark_image") or "")
+    if img and (not os.path.isfile(img) or os.path.splitext(img)[1].lower() not in system.IMAGE_EXTS):
+        raise ValueError("The logo image isn't there any more. Choose it again or remove it.")
+    out = {"style": style, "look": look, "layout": layout,
            "beats_per_clip": int(o.get("beats_per_clip", 8)),
            "clip_volume": max(0.0, min(2.0, float(o.get("clip_volume", 0.5)))),
            "music_volume": max(0.0, min(2.0, float(o.get("music_volume", 1.0)))),
-           "quality": "draft" if o.get("quality") == "draft" else "high"}
+           "quality": "draft" if o.get("quality") == "draft" else "high",
+           "platform": platform, "title": str(o.get("title") or "")[:60],
+           "watermark_text": str(o.get("watermark_text") or "")[:40], "watermark_image": img or None,
+           "watermark_pos": pos, "captions": bool(o.get("captions")),
+           "caption_clean": o.get("caption_clean", True) is not False,
+           "gpu": prefs().get("gpu", True)}
     if out["beats_per_clip"] not in (4, 8, 16):
         raise ValueError("beats per clip must be 4, 8 or 16")
     if o.get("drop") is not None:
         out["drop"] = float(o["drop"])
+    if (out["title"] or out["watermark_text"] or out["captions"]) and not system.has_filter("ass"):
+        raise ValueError("This copy of FFmpeg can't draw text. Reinstall Kirinuki (it includes one that can).")
     return out
 
 
@@ -180,53 +284,121 @@ def remember_goals(items):
     save_settings({"goals": goals})
 
 
-# ------------------------------------------------------------------ jobs
-def start_job(body):
-    with lock:
-        if state["job"] and state["job"]["running"]:
-            raise ValueError("A render is already running.")
+# ------------------------------------------------------------------ captions
+SWEARS = ("fuck", "shit", "bitch", "cunt", "dick", "pussy", "bastard", "asshole", "motherfuck", "nigg", "fag",
+          "whore", "slut", "cock", "damn")
+
+
+def clean_word(w):
+    low = w.lower()
+    for s in SWEARS:
+        if s in low:
+            core = "".join(ch for ch in w if ch.isalnum())
+            return w.replace(core, core[:1] + "*" * max(2, len(core) - 1)) if core else w
+    return w
+
+
+def attach_words(clips, opts, progress=None):
+    """Put caption words on each clip (transcribing the ones not done yet)."""
+    if not opts.get("captions"):
+        return
+    for i, c in enumerate(clips):
+        if progress:
+            progress(f"Listening for speech in clip {i + 1} of {len(clips)}…")
+        words = captions.words(c["path"])
+        if opts.get("caption_clean", True):
+            words = [dict(w, text=clean_word(w["text"])) for w in words]
+        c["words"] = words
+
+
+# ------------------------------------------------------------------ jobs (queue)
+def _check_ready(opts):
     missing = system.missing_tools()
     if missing:
-        raise ValueError("Missing required tools: " + ", ".join(missing))
+        raise ValueError("Missing required tools: " + ", ".join(missing) + ". Reinstall Kirinuki.")
+    if opts.get("captions") and not captions.model_ready():
+        raise ValueError("Captions need the speech model first. Click “Download” next to Captions.")
+
+
+def build_items(mode, clips, song, opts, body, out_dir):
+    plat = opts.get("platform", "all")
+    suffix = "" if plat in ("all", "shorts") else f" ({engine.SAFE[plat]['label']})"
+    if mode == "montage":
+        if not song:
+            raise ValueError("Choose a song for the montage.")
+        engine.plan_montage(clips, song, opts)              # fail fast with a clear message
+        name = engine.safe_name(body.get("name"), "Montage")
+        return [{"kind": "montage", "label": name, "out": engine.unique_path(out_dir, name + suffix)}]
+    if mode == "singles":
+        return [{"kind": "single", "label": c["name"], "clip": c,
+                 "out": engine.unique_path(out_dir, os.path.splitext(c["name"])[0] + " short" + suffix)}
+                for c in clips]
+    if mode == "enhance":
+        return [{"kind": "enhance", "label": c["name"], "clip": c,
+                 "out": engine.unique_path(out_dir, os.path.splitext(c["name"])[0] + " enhanced" + suffix)}
+                for c in clips]
+    raise ValueError("unknown mode")
+
+
+def start_job(body):
     mode = body.get("mode")
     clips = _clip_list(body.get("clips") or [])
     if not clips:
         raise ValueError("Add at least one clip.")
     song = _song(body)
     opts = _opts(body)
+    _check_ready(opts)
     out_dir = os.path.abspath(os.path.expanduser(str(body.get("out") or "").strip() or system.default_output_dir()))
-    os.makedirs(out_dir, exist_ok=True)
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+    except OSError as e:
+        raise ValueError(f"Can't save to {out_dir}: {e.strerror}. Choose another folder.") from e
+    if not os.access(out_dir, os.W_OK):
+        raise ValueError("Kirinuki isn't allowed to save in that folder. Choose another one.")
     remember_goals(body.get("clips") or [])
-    if mode == "montage":
-        if not song:
-            raise ValueError("Choose a song for the montage.")
-        engine.plan_montage(clips, song, opts)              # fail fast with a clear message
-        name = engine.safe_name(body.get("name"), "Montage")
-        items = [{"kind": "montage", "label": name, "out": engine.unique_path(out_dir, name)}]
-    elif mode == "singles":
-        items = [{"kind": "single", "label": c["name"], "clip": c,
-                  "out": engine.unique_path(out_dir, os.path.splitext(c["name"])[0] + " short")}
-                 for c in clips]
-    elif mode == "enhance":
-        items = [{"kind": "enhance", "label": c["name"], "clip": c,
-                  "out": engine.unique_path(out_dir, os.path.splitext(c["name"])[0] + " enhanced")}
-                 for c in clips]
-    else:
-        raise ValueError("unknown mode")
+    items = build_items(mode, clips, song, opts, body, out_dir)
     for it in items:
         it.update(state="waiting", progress=0.0, detail="", video=None, started_at=None, finished_at=None)
-    job = {"running": True, "cancel": False, "mode": mode, "items": items, "out": out_dir,
-           "started": time.time(), "finished": None, "plan": None}
+    label = items[0]["label"] if mode == "montage" else \
+        f"{len(items)} {'Short' if mode == 'singles' else 'enhanced clip'}{'s' if len(items) > 1 else ''}"
+    job = {"id": secrets.token_hex(5), "label": label, "status": "queued", "running": False, "cancel": False,
+           "mode": mode, "items": items, "out": out_dir, "created": time.time(), "started": None,
+           "finished": None, "plan": None, "detail": "", "snapshot": body.get("snapshot"),
+           "_ctx": (clips, song, opts)}
     with lock:
-        state["job"] = job
-    threading.Thread(target=run_job, args=(job, clips, song, opts), daemon=True).start()
-    return {"ok": True}
+        ahead = sum(1 for j in state["queue"] if j["status"] in ("queued", "running"))
+        state["queue"].append(job)
+    wake.set()
+    return {"ok": True, "id": job["id"], "ahead": ahead}
 
 
-def run_job(job, clips, song, opts):
+def _worker():
+    while True:
+        wake.wait(5)
+        wake.clear()
+        while True:
+            with lock:
+                job = next((j for j in state["queue"] if j["status"] == "queued"), None)
+                if job:
+                    job["status"], job["running"], job["started"] = "running", True, time.time()
+            if not job:
+                break
+            run_job(job)
+
+
+def run_job(job):
+    clips, song, opts = job.pop("_ctx")
     log.info("job start: mode=%s clips=%d out=%s", job["mode"], len(clips), job["out"])
     song_path = song["path"] if song else None
     try:
+        try:
+            attach_words(clips, opts, lambda msg: job.update(detail=msg))
+        except Exception as e:  # noqa: BLE001
+            for it in job["items"]:
+                it["state"], it["detail"] = "failed", f"Captions failed: {e}"
+            return
+        job["detail"] = ""
+        by_id = {c["id"]: c for c in clips}
         for it in job["items"]:
             if job["cancel"]:
                 it["state"], it["detail"] = "cancelled", "Stopped"
@@ -245,20 +417,27 @@ def run_job(job, clips, song, opts):
                     it["detail"] = f"{engine.fmt_time(plan['total'])} long, {len(clips)} clips"
                     if held:
                         it["detail"] += f" · {held} clip{'s' if held > 1 else ''} with a note"
-                elif it["kind"] == "enhance":
-                    engine.render_enhanced(it["clip"], opts, it["out"], prog, lambda: job["cancel"])
-                    it["detail"] = engine.fmt_time(it["clip"]["info"]["duration"]) + " long, enhanced"
+                    length = plan["total"]
                 else:
-                    engine.render_single(it["clip"], song_path, song, opts, it["out"], prog,
-                                         lambda: job["cancel"])
-                    it["detail"] = engine.fmt_time(it["clip"]["info"]["duration"]) + " long"
+                    c = by_id.get(it["clip"]["id"], it["clip"])
+                    if it["kind"] == "enhance":
+                        engine.render_enhanced(c, opts, it["out"], prog, lambda: job["cancel"])
+                    else:
+                        engine.render_single(c, song_path, song, opts, it["out"], prog, lambda: job["cancel"])
+                    length = engine.effective(c)[0]["duration"]
+                    it["detail"] = engine.fmt_time(length) + " long" + (", enhanced" if it["kind"] == "enhance" else "")
+                limit = engine.SAFE[opts.get("platform", "all")]["max_len"]
+                if length > limit + 0.5:
+                    it["detail"] += f" · longer than {engine.SAFE[opts.get('platform', 'all')]['label']} " \
+                                    f"allows ({engine.fmt_time(limit)})"
                 it["state"] = "done"
                 it["video"] = register_media(it["out"])
+                add_history(job, it, length)
             except engine.Cancelled:
                 it["state"], it["detail"] = "cancelled", "Stopped"
             except engine.RenderError as e:
                 it["state"], it["detail"] = "failed", str(e)[:600]
-                log.error("render failed: %s", e)
+                log.error("render failed: %s | %s", e, getattr(e, "raw", ""))
             except Exception as e:  # noqa: BLE001
                 it["state"], it["detail"] = "failed", f"Unexpected error: {e}"[:600]
                 log.error("render crashed:\n%s", traceback.format_exc())
@@ -266,8 +445,237 @@ def run_job(job, clips, song, opts):
     finally:
         for it in job["items"]:
             it.pop("clip", None)
+        states = {it["state"] for it in job["items"]}
+        job["status"] = "cancelled" if job["cancel"] else "failed" if states == {"failed"} else "done"
         job["running"], job["finished"] = False, time.time()
         state["last_seen"] = time.time()
+
+
+def cancel_job(jid):
+    with lock:
+        for j in state["queue"]:
+            if j["id"] == jid or (jid is None and j["status"] == "running"):
+                if j["status"] == "queued":
+                    j["status"] = "cancelled"
+                    for it in j["items"]:
+                        it["state"], it["detail"] = "cancelled", "Removed from the queue"
+                    j.pop("_ctx", None)
+                j["cancel"] = True
+
+
+def _public_job(job):
+    return {k: v for k, v in job.items() if k not in ("cancel", "_ctx", "snapshot")} | {
+        "items": [{k: v for k, v in it.items() if k != "clip"} for it in job["items"]]}
+
+
+def queue_status():
+    with lock:
+        q = [j for j in state["queue"]]
+        # forget finished jobs beyond the latest 10
+        done = [j for j in q if j["status"] not in ("queued", "running")]
+        for j in done[:-10]:
+            state["queue"].remove(j)
+        q = list(state["queue"])
+    return [_public_job(j) for j in q]
+
+
+def busy():
+    return any(j["status"] in ("queued", "running") for j in state["queue"]) or \
+        bool(state["preview"] and state["preview"]["state"] == "working")
+
+
+# ------------------------------------------------------------------ preview
+def start_preview(body):
+    old = state["preview"]
+    if old and old["state"] == "working":
+        old["cancel"] = True
+    mode = body.get("mode")
+    clips = _clip_list(body.get("clips") or [])
+    if not clips:
+        raise ValueError("Add at least one clip.")
+    song = _song(body)
+    opts = dict(_opts(body), preview=True, quality="draft")
+    if opts.get("captions") and not captions.model_ready():
+        opts["captions"] = False
+    if mode != "montage":
+        pick = body.get("clip")
+        clips = [next((c for c in clips if c["id"] == pick), clips[0])]
+    elif not song:
+        raise ValueError("Choose a song to preview the montage.")
+    pv = {"id": secrets.token_hex(4), "state": "working", "progress": 0.0, "video": None, "error": None,
+          "cancel": False, "detail": "Making a quick preview…"}
+    state["preview"] = pv
+    out = os.path.join(_cache_dir("previews"), f"preview-{pv['id']}.mp4")
+
+    def run():
+        try:
+            for f in os.listdir(_cache_dir("previews")):
+                if f.startswith("preview-") and f != os.path.basename(out):
+                    try:
+                        os.remove(os.path.join(_cache_dir("previews"), f))
+                    except OSError:
+                        pass
+            attach_words(clips, opts)
+
+            def prog(x):
+                pv["progress"] = round(x, 3)
+
+            cancel = lambda: pv["cancel"]  # noqa: E731
+            if mode == "montage":
+                engine.render_montage(clips, song["path"], song, opts, out, prog, cancel)
+            elif mode == "enhance":
+                engine.render_enhanced(clips[0], opts, out, prog, cancel)
+            else:
+                engine.render_single(clips[0], song and song["path"], song, opts, out, prog, cancel)
+            pv.update(state="done", video=register_media(out), progress=1.0)
+        except engine.Cancelled:
+            pv["state"] = "cancelled"
+        except Exception as e:  # noqa: BLE001
+            pv.update(state="failed", error=str(e)[:500])
+            log.error("preview failed: %s", e)
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"ok": True, "id": pv["id"]}
+
+
+# ------------------------------------------------------------------ history
+def _history_path():
+    return os.path.join(system.data_dir(), "history.json")
+
+
+_history_lock = threading.Lock()
+
+
+def load_history():
+    try:
+        with open(_history_path(), encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _save_history(items):
+    tmp = _history_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(items[:HISTORY_MAX], fh)
+    os.replace(tmp, _history_path())
+
+
+def add_history(job, it, length):
+    hid = secrets.token_hex(5)
+    thumb = os.path.join(_cache_dir("history"), hid + ".jpg")
+    try:
+        engine.thumbnail(it["out"], min(1.0, length / 2), thumb)
+    except Exception:  # noqa: BLE001
+        pass
+    entry = {"id": hid, "out": it["out"], "label": it["label"], "mode": job["mode"], "created": time.time(),
+             "length": round(length, 2), "thumb": thumb if os.path.exists(thumb) else None,
+             "snapshot": job.get("snapshot")}
+    with _history_lock:
+        items = load_history()
+        items.insert(0, entry)
+        _save_history(items)
+
+
+def history_public():
+    out = []
+    for h in load_history():
+        exists = os.path.isfile(h["out"])
+        out.append({k: v for k, v in h.items() if k != "thumb"} | {
+            "exists": exists, "video": register_media(h["out"]) if exists else None,
+            "thumb": register_media(h["thumb"]) if h.get("thumb") and os.path.isfile(h["thumb"]) else None,
+            "name": os.path.basename(h["out"])})
+    return out
+
+
+def remove_history(hid):
+    with _history_lock:
+        _save_history([h for h in load_history() if h["id"] != hid])
+
+
+def history_entry(hid):
+    return next((h for h in load_history() if h["id"] == hid), None)
+
+
+# ------------------------------------------------------------------ projects
+def save_project(body):
+    data = body.get("data")
+    if not isinstance(data, dict):
+        raise ValueError("Nothing to save.")
+    path = str(body.get("path") or "")
+    if not path or body.get("save_as"):
+        start = os.path.dirname(path) if path else folders().get("project")
+        picked = system.pick("save-project", "Save your project", start)
+        if not picked:
+            return {"cancelled": True}
+        path = picked[0]
+    if not path.lower().endswith(system.PROJECT_EXT):
+        path += system.PROJECT_EXT
+    doc = {"kirinuki_project": 1, "app_version": __version__, "saved": time.time(), **data}
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=1)
+    os.replace(tmp, path)
+    _remember_project(path)
+    return {"path": path, "name": os.path.splitext(os.path.basename(path))[0]}
+
+
+def open_project(body):
+    path = str(body.get("path") or "")
+    if not path:
+        picked = system.pick("project", "Open a project", folders().get("project"))
+        if not picked:
+            return {"cancelled": True}
+        path = picked[0]
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except FileNotFoundError as e:
+        raise ValueError("That project file isn't there any more.") from e
+    except (OSError, ValueError) as e:
+        raise ValueError("That file isn't a Kirinuki project (or it's damaged).") from e
+    if not isinstance(doc, dict) or "kirinuki_project" not in doc:
+        raise ValueError("That file isn't a Kirinuki project.")
+    _remember_project(path)
+    missing = [c.get("path") for c in doc.get("clips") or [] if not os.path.isfile(str(c.get("path")))]
+    if doc.get("song") and not os.path.isfile(doc["song"]):
+        missing.append(doc["song"])
+    return {"path": path, "name": os.path.splitext(os.path.basename(path))[0], "data": doc,
+            "missing": [os.path.basename(m) for m in missing if m]}
+
+
+def _remember_project(path):
+    recent = [p for p in load_settings().get("recent_projects", []) if p != path]
+    save_settings({"recent_projects": ([path] + recent)[:8],
+                   "folders": dict(folders(), project=os.path.dirname(path))})
+
+
+# ------------------------------------------------------------------ dropped files
+def _imports_dir():
+    p = os.path.join(system.data_dir(), "imports")
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def import_path(name, size):
+    name = os.path.basename(str(name)).strip() or "file"
+    name = "".join(ch for ch in name if ch not in '<>:"/\\|?*' and ord(ch) >= 32)[:120] or "file"
+    key = hashlib.sha1(f"{name}|{size}".encode()).hexdigest()[:10]
+    return os.path.join(_imports_dir(), key, name)
+
+
+def classify(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == system.PROJECT_EXT:
+        return "project"
+    if ext in system.IMAGE_EXTS:
+        return "image"
+    if ext in system.AUDIO_EXTS:
+        return "song"
+    if ext in system.VIDEO_EXTS:
+        return "clip"
+    return None
 
 
 # ------------------------------------------------------------------ http
@@ -308,6 +716,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             return self._send(403, {"error": "forbidden"})
         url = urllib.parse.urlsplit(self.path)
+        q0 = urllib.parse.parse_qs(url.query)
+        if url.path == "/oauth/callback" or (url.path == "/" and "state" in q0 and "t" not in q0):
+            ok, msg = youtube.finish_connect(q0)
+            page = (f"<!doctype html><meta charset=utf-8><title>Kirinuki</title><body style=\"font:16px "
+                    f"system-ui;padding:40px;background:#0b0d12;color:#f2f4f8\"><h2>{'✓' if ok else '✕'} "
+                    f"{_html(msg)}</h2><p>You can close this tab and go back to Kirinuki.</p>")
+            return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         if url.path == "/":
             with open(os.path.join(system.web_dir(), "index.html"), "rb") as fh:
                 html = fh.read()
@@ -364,46 +779,74 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok() or not secrets.compare_digest(self.headers.get("X-Token", ""), TOKEN):
             return self._send(403, {"error": "forbidden"})
         state["last_seen"] = time.time()
+        route = self.path.split("?")[0]
+        if route == "/api/upload":
+            return self._upload()
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}") if n < 2_000_000 else {}
-            self._send(200, self.route(self.path.split("?")[0], body))
-        except (ValueError, KeyError, TypeError) as e:
+            self._send(200, self.route(route, body))
+        except engine.PlanError as e:
+            self._send(200, {"error": str(e), "fixes": e.fixes})
+        except (ValueError, KeyError, TypeError, RuntimeError) as e:
             self._send(200, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
             log.error("api error:\n%s", traceback.format_exc())
             self._send(500, {"error": f"Unexpected error: {e}"})
 
+    def _upload(self):
+        """A file dropped on the window: the browser can't tell us its path, so it sends the bytes."""
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        name = (q.get("name") or ["file"])[0]
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            size = 0
+        if size <= 0 or size > UPLOAD_MAX or not classify(name):
+            self.close_connection = True
+            return self._send(200, {"error": f"{name}: Kirinuki can't use this kind of file."})
+        dest = import_path(name, size)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        tmp = dest + ".part"
+        try:
+            with open(tmp, "wb") as fh:
+                left = size
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        raise ConnectionError("upload interrupted")
+                    fh.write(chunk)
+                    left -= len(chunk)
+                    state["last_seen"] = time.time()
+            os.replace(tmp, dest)
+        except Exception as e:  # noqa: BLE001
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            self.close_connection = True
+            return self._send(200, {"error": f"{name}: couldn't copy it in ({e})."})
+        self._send(200, {"path": dest, "kind": classify(dest)})
+
     def route(self, route, body):
         if route == "/api/ping":
             return {"ok": True}
         if route == "/api/info":
-            settings = load_settings()
-            return {"version": __version__, "app": APP_NAME, "missing": system.missing_tools(),
-                    "platform": "windows" if system.IS_WIN else "mac" if system.IS_MAC else "linux",
-                    "update": state["update"], "repo": REPO, "last": settings.get("last"),
-                    "default_out": system.default_output_dir(),
-                    "styles": {k: v["label"] for k, v in engine.STYLES.items()}}
+            return info()
         if route == "/api/settings":
-            changes = {}
-            if "theme" in body:
-                if body["theme"] not in THEMES:
-                    raise ValueError("unknown theme")
-                changes["theme"] = body["theme"]
-            if "last" in body:
-                if not isinstance(body["last"], dict) or len(json.dumps(body["last"])) > 200_000:
-                    raise ValueError("invalid settings")
-                changes["last"] = body["last"]
-            if changes:
-                save_settings(changes)
-            return {"ok": True}
+            return update_settings(body)
         if route == "/api/pick":
             kind = body.get("kind")
-            if kind not in ("clips", "song", "folder"):
+            prompts = {"clips": "Choose your clips", "song": "Choose a song", "image": "Choose your logo image",
+                       "folder": "Choose where to save your Shorts", "project": "Open a project"}
+            if kind not in prompts:
                 raise ValueError("unknown picker")
-            prompts = {"clips": "Choose your clips", "song": "Choose a song",
-                       "folder": "Choose where to save your Shorts"}
-            return {"paths": system.pick(kind, prompts[kind], body.get("start"))}
+            start = body.get("start") or folders().get(kind)
+            paths = system.pick(kind, prompts[kind], start)
+            if paths:
+                where = paths[0] if kind == "folder" else os.path.dirname(paths[0])
+                save_settings({"folders": dict(folders(), **{kind: where})})
+            return {"paths": paths}
         if route == "/api/clips":
             paths = [str(p) for p in (body.get("paths") or [])[:200]]
 
@@ -411,13 +854,17 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     return add_clip(p), None
                 except (ValueError, RuntimeError) as e:
-                    return None, f"{os.path.basename(p)}: {e}"
+                    return None, friendly_clip_error(p, e)
 
             with ThreadPoolExecutor(4) as pool:
                 results = list(pool.map(one, paths))
             return {"clips": [c for c, _ in results if c], "errors": [e for _, e in results if e]}
         if route == "/api/song":
             return {"song": add_song(str(body["path"]))}
+        if route == "/api/upload-check":
+            p = import_path(body.get("name"), int(body.get("size") or 0))
+            return {"path": p if os.path.isfile(p) and os.path.getsize(p) == int(body.get("size") or -1) else None,
+                    "kind": classify(p)}
         if route == "/api/plan":
             song = _song(body)
             clips = _clip_list(body.get("clips") or [])
@@ -430,11 +877,75 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/start":
             return start_job(body)
         if route == "/api/status":
-            return {"job": _public_job()}
+            pv = state["preview"]
+            return {"queue": queue_status(),
+                    "preview": pv and {k: v for k, v in pv.items() if k != "cancel"}}
         if route == "/api/cancel":
-            if state["job"]:
-                state["job"]["cancel"] = True
+            cancel_job(body.get("id"))
             return {"ok": True}
+        if route == "/api/queue/clear":
+            with lock:
+                state["queue"] = [j for j in state["queue"] if j["status"] in ("queued", "running")]
+            return {"ok": True}
+        if route == "/api/preview":
+            return start_preview(body)
+        if route == "/api/preview/cancel":
+            if state["preview"]:
+                state["preview"]["cancel"] = True
+            return {"ok": True}
+        if route == "/api/history":
+            return {"history": history_public()}
+        if route == "/api/history/remove":
+            remove_history(str(body.get("id")))
+            return {"ok": True}
+        if route == "/api/project/save":
+            return save_project(body)
+        if route == "/api/project/open":
+            return open_project(body)
+        if route == "/api/demo":
+            clips, song = demo.ensure()
+            return {"clips": clips, "song": song}
+        if route == "/api/captions":
+            if body.get("download"):
+                captions.download_model()
+            return captions.status()
+        if route == "/api/words":
+            c = state["clips"].get(body.get("id"))
+            if not c:
+                raise ValueError("That clip isn't loaded.")
+            if not captions.model_ready():
+                return {"words": None}
+            w = captions.words(c["path"])
+            if body.get("clean", True):
+                w = [dict(x, text=clean_word(x["text"])) for x in w]
+            return {"words": w}
+        if route == "/api/update":
+            action = body.get("action")
+            if action == "check":
+                updater.check(load_settings().get("skip_version"))
+            elif action == "install":
+                return updater.install(lambda: _shutdown(self.server))
+            elif action == "skip":
+                upd = updater.state["available"]
+                if upd:
+                    save_settings({"skip_version": upd["version"]})
+                    upd["skipped"] = True
+            return {"update": updater.state["available"], **{k: v for k, v in updater.state.items()
+                                                             if k != "available"}}
+        if route == "/api/youtube":
+            action = body.get("action")
+            if action == "connect":
+                url = youtube.connect_url(state["base"])
+                system.open_url(url)
+                return {"url": url}
+            if action == "disconnect":
+                youtube.disconnect()
+            if action == "upload":
+                path = _history_path_for(body)
+                uid = youtube.start_upload(path, body.get("title"), body.get("description"),
+                                           body.get("tags") or [], body.get("privacy", "private"))
+                return {"upload": uid, **youtube.status()}
+            return youtube.status()
         if route == "/api/reveal":
             path = str(body.get("path") or "")
             if os.path.exists(path):
@@ -446,41 +957,18 @@ class Handler(BaseHTTPRequestHandler):
         raise KeyError("unknown endpoint")
 
 
-def _public_job():
-    job = state["job"]
-    if not job:
-        return None
-    return {k: v for k, v in job.items() if k != "cancel"} | {
-        "items": [{k: v for k, v in it.items() if k != "clip"} for it in job["items"]]}
+def _history_path_for(body):
+    h = history_entry(str(body.get("history") or ""))
+    if not h:
+        raise ValueError("That video isn't in your render history.")
+    return h["out"]
 
 
-# ------------------------------------------------------------------ updates and settings
-def version_tuple(v):
-    parts = []
-    for p in str(v).lstrip("vV").split("."):
-        digits = "".join(ch for ch in p if ch.isdigit())
-        parts.append(int(digits) if digits else 0)
-    return tuple((parts + [0, 0, 0])[:3])
+def _html(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def check_for_update():
-    """Ask GitHub for the latest release (only when a repository is configured)."""
-    if not REPO:
-        return
-    try:
-        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
-                                     headers={"User-Agent": f"Kirinuki/{__version__}",
-                                              "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=6) as r:
-            data = json.loads(r.read().decode("utf-8"))
-        latest = data.get("tag_name", "")
-        if version_tuple(latest) > version_tuple(__version__):
-            state["update"] = {"version": latest.lstrip("vV"),
-                               "url": data.get("html_url") or f"https://github.com/{REPO}/releases/latest"}
-    except Exception as e:  # noqa: BLE001 - offline etc.
-        log.info("update check skipped: %s", e)
-
-
+# ------------------------------------------------------------------ settings
 def _settings_path():
     return os.path.join(system.data_dir(), "settings.json")
 
@@ -507,6 +995,85 @@ def save_settings(changes):
         os.replace(tmp, _settings_path())
 
 
+def prefs():
+    saved = load_settings().get("prefs") or {}
+    return {k: (saved[k] if saved.get(k) in allowed else allowed[0]) for k, allowed in PREFS.items()}
+
+
+def folders():
+    f = load_settings().get("folders") or {}
+    return {k: v for k, v in f.items() if isinstance(v, str) and os.path.isdir(v)}
+
+
+def update_settings(body):
+    changes = {}
+    if "theme" in body:
+        if body["theme"] not in THEMES:
+            raise ValueError("unknown theme")
+        changes["theme"] = body["theme"]
+    if "last" in body:
+        if not isinstance(body["last"], dict) or len(json.dumps(body["last"])) > 400_000:
+            raise ValueError("invalid settings")
+        changes["last"] = body["last"]
+    if isinstance(body.get("prefs"), dict):
+        p = prefs()
+        for k, v in body["prefs"].items():
+            if k in PREFS and v in PREFS[k]:
+                p[k] = v
+        changes["prefs"] = p
+    if isinstance(body.get("window"), dict):
+        w = body["window"]
+        try:
+            changes["window"] = {k: int(w[k]) for k in ("w", "h", "x", "y") if k in w}
+        except (TypeError, ValueError):
+            pass
+    if "look" in body:                                  # save or delete a custom look
+        looks = load_settings().get("looks", {})
+        lk = body["look"]
+        if lk.get("delete"):
+            looks.pop(str(lk["delete"]), None)
+        else:
+            lid = str(lk.get("id") or secrets.token_hex(4))
+            name = str(lk.get("name") or "My look").strip()[:30] or "My look"
+            base = lk.get("base") if lk.get("base") in engine.STYLES else "clean"
+            knobs = {k: lk.get("knobs", {}).get(k) for k in list(engine.LOOK_KNOBS) + ["vignette"]}
+            looks[lid] = {"name": name, "base": base, "knobs": knobs}
+            changes["looks"] = looks
+            save_settings(changes)
+            return {"ok": True, "id": lid, "looks": looks}
+        changes["looks"] = looks
+    if changes:
+        save_settings(changes)
+    return {"ok": True, "looks": load_settings().get("looks", {})}
+
+
+def info():
+    settings = load_settings()
+    return {"version": __version__, "app": APP_NAME, "missing": system.missing_tools(),
+            "platform": "windows" if system.IS_WIN else "mac" if system.IS_MAC else "linux",
+            "update": updater.state["available"], "last": settings.get("last"),
+            "default_out": system.default_output_dir(), "prefs": prefs(), "folders": folders(),
+            "styles": {k: v["label"] for k, v in engine.STYLES.items()},
+            "looks": settings.get("looks", {}), "knobs": engine.LOOK_KNOBS,
+            "preset_knobs": {k: preset_knobs(k) for k in engine.STYLES},
+            "platforms": {k: {kk: v[kk] for kk in ("label", "top", "bottom", "left", "right", "max_len")}
+                          for k, v in engine.SAFE.items()},
+            "features": {"text": system.has_filter("ass"), "captions": captions.status(),
+                         "gpu": engine._hw["name"] if engine._hw["checked"] else None,
+                         "youtube": youtube.configured(), "update_repo": bool(updater.UPDATE_REPO),
+                         "app_window": bool(system.app_browser())},
+            "youtube": youtube.status() if youtube.configured() else None,
+            "recent_projects": [p for p in settings.get("recent_projects", []) if os.path.isfile(p)],
+            "history_count": len(load_history()), "window": settings.get("window")}
+
+
+def preset_knobs(key):
+    g, fx = engine.STYLES[key]["grade"], engine.STYLES[key]["fx"]
+    return {"contrast": g["contrast"], "saturation": g["saturation"], "brightness": g["brightness"],
+            "warmth": g["teal_orange"], "sharpen": g["sharpen"], "grain": g.get("grain", 0),
+            "zoom": fx["zoom_amount"], "flash": fx["flash"], "shake": fx["shake_px"], "vignette": g["vignette"]}
+
+
 # ------------------------------------------------------------------ lifecycle
 def _url_file():
     return os.path.join(system.data_dir(), "running.url")
@@ -524,15 +1091,33 @@ def _shutdown(server):
 def _watchdog(server):
     while True:
         time.sleep(30)
-        job = state["job"]
-        if not (job and job["running"]) and time.time() - state["last_seen"] > IDLE_LIMIT:
+        if not busy() and time.time() - state["last_seen"] > IDLE_LIMIT \
+                and updater.state["phase"] not in ("downloading", "verifying", "installing"):
             log.info("idle for %d min, quitting", IDLE_LIMIT // 60)
             _shutdown(server)
             return
+        checked = updater.state["checked_at"] or 0
+        if prefs().get("auto_update") and time.time() - checked > updater.CHECK_EVERY:
+            updater.check(load_settings().get("skip_version"))
+
+
+def _startup_checks():
+    if prefs().get("auto_update"):
+        updater.check(load_settings().get("skip_version"))
+    engine.hardware_encoder()
 
 
 def _clean_work():
     shutil.rmtree(os.path.join(system.data_dir(), "work"), ignore_errors=True)
+    upd = os.path.join(system.data_dir(), "updates")
+    if os.path.isdir(upd):                       # leftovers of an earlier update (not one in progress)
+        for f in os.listdir(upd):
+            p = os.path.join(upd, f)
+            try:
+                if time.time() - os.path.getmtime(p) > 600:
+                    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
+            except OSError:
+                pass
 
 
 def already_running():
@@ -546,6 +1131,13 @@ def already_running():
             return url if r.status == 200 else None
     except Exception:  # noqa: BLE001 - any failure means "not running"
         return None
+
+
+def open_ui(url):
+    if prefs().get("own_window"):
+        system.open_app_window(url, load_settings().get("window"))
+    else:
+        system.open_url(url)
 
 
 class Server(ThreadingHTTPServer):
@@ -562,6 +1154,7 @@ def make_server():
         port = s.getsockname()[1]
     server = Server(("127.0.0.1", port), Handler)
     server.daemon_threads = True
+    state["base"] = f"http://127.0.0.1:{port}"
     return server, f"http://127.0.0.1:{port}/?t={TOKEN}"
 
 
@@ -570,18 +1163,20 @@ def main(open_browser=True):
     url = already_running()
     if url:
         if open_browser:
-            system.open_url(url)
+            open_ui(url)
         return 0
     _clean_work()
     server, url = make_server()
+    state["server"] = server
     with open(_url_file(), "w", encoding="utf-8") as fh:
         fh.write(url)
     log.info("%s %s started at %s; tools: %s", APP_NAME, __version__, url.split("/?")[0],
              {n: system.find_tool(n) for n in system.TOOL_NAMES})
     threading.Thread(target=_watchdog, args=(server,), daemon=True).start()
-    threading.Thread(target=check_for_update, daemon=True).start()
+    threading.Thread(target=_startup_checks, daemon=True).start()
+    threading.Thread(target=_worker, daemon=True).start()
     if open_browser:
-        system.open_url(url)
+        open_ui(url)
     else:
         try:
             print(url, flush=True)

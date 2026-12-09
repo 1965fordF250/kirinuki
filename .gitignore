@@ -15,3 +15,9 @@ Thumbs.db
 output/
 test-clips/
 music/
+.venv-tts/
+trailer/kokoro/
+
+# Google OAuth client for Upload to YouTube (kept out of the public repo)
+youtube_client.json
+client_secret*.json

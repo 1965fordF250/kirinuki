@@ -57,9 +57,18 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; the in-app updater runs this installer silently with /UPDATE=1: reopen Kirinuki afterwards
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 ; temporary files only; settings and logs are kept
 Type: filesandordirs; Name: "{localappdata}\Kirinuki\work"
 Type: filesandordirs; Name: "{localappdata}\Kirinuki\cache"
+Type: filesandordirs; Name: "{localappdata}\Kirinuki\updates"
 Type: files; Name: "{localappdata}\Kirinuki\running.url"
+
+[Code]
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

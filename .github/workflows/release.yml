@@ -45,6 +45,9 @@ jobs:
       - run: python packaging/fetch_tools.py --target windows-x64 --dest build/tools
       - run: python packaging/make_icon.py build
       - run: pyinstaller --noconfirm --clean --distpath dist --workpath build/pyi packaging/kirinuki.spec
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
 
       - name: Self-test the built app
         shell: pwsh
@@ -112,6 +115,9 @@ jobs:
       - run: python packaging/fetch_tools.py --target ${{ matrix.target }} --dest build/tools
       - run: python packaging/make_icon.py build
       - run: pyinstaller --noconfirm --clean --distpath dist --workpath build/pyi packaging/kirinuki.spec
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
 
       - name: Check architecture and signature
         run: |

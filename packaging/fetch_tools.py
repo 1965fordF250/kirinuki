@@ -111,8 +111,11 @@ def verify(dest, target):
     # the filters and encoder Kirinuki depends on
     p = subprocess.run([os.path.join(dest, "ffmpeg" + exe), "-hide_banner", "-filters"],
                        capture_output=True, text=True, errors="replace")
-    for f in ("zoompan", "curves", "colorbalance", "vignette", "loudnorm", "gblur", "tpad", "hqdn3d", "unsharp"):
-        if f" {f} " not in p.stdout:
+    names = {line.split()[1] for line in p.stdout.splitlines() if len(line.split()) > 2}
+    for f in ("zoompan", "curves", "colorbalance", "vignette", "loudnorm", "gblur", "tpad", "hqdn3d", "unsharp",
+              "ass", "overlay", "colorchannelmixer", "noise", "rgbashift", "drawgrid", "drawbox", "gradients",
+              "aevalsrc"):
+        if f not in names:
             raise SystemExit(f"bundled ffmpeg lacks the {f} filter")
     p = subprocess.run([os.path.join(dest, "ffmpeg" + exe), "-hide_banner", "-encoders"],
                        capture_output=True, text=True, errors="replace")

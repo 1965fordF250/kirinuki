@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from kirinuki import beats, engine, server
+from kirinuki import beats, engine, updater
 
 
 def fake_song(bpm=120.0, n=200, drop_index=40):
@@ -78,5 +78,5 @@ def test_safe_names():
 
 
 def test_version_tuple():
-    assert server.version_tuple("v1.2.3") > server.version_tuple("1.2")
-    assert server.version_tuple("0.1.0") == (0, 1, 0)
+    assert updater.version_tuple("v1.2.3") > updater.version_tuple("1.2")
+    assert updater.version_tuple("0.1.0") == (0, 1, 0)
