@@ -1141,6 +1141,13 @@ def open_ui(url):
 
 
 class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # browsers open spare connections and drop them; that's not worth a traceback
+        import sys
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
     def server_bind(self):
         # HTTPServer.server_bind() looks up the machine's network name (getfqdn), which can
         # stall or trigger a macOS network prompt. A localhost-only server doesn't need it.

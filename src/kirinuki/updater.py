@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 from . import UPDATE_REPO, __version__, system
@@ -74,12 +75,18 @@ def check(skip=None):
     """Ask GitHub for the newest release. Returns the update dict or None."""
     if not UPDATE_REPO:
         return None
+    state["checked_at"] = time.time()
     try:
         data = json.loads(_get(f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest").decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code != 404:                       # 404: nothing published yet, which is an answer
+            log.info("update check skipped: %s", e)
+            state["checked_at"] = time.time() - CHECK_EVERY + 3600     # try again in an hour
+        return None
     except Exception as e:  # noqa: BLE001 - offline etc.
         log.info("update check skipped: %s", e)
+        state["checked_at"] = time.time() - CHECK_EVERY + 3600
         return None
-    state["checked_at"] = time.time()
     latest = str(data.get("tag_name", "")).lstrip("vV")
     if not latest or version_tuple(latest) <= version_tuple(__version__):
         state["available"] = None
