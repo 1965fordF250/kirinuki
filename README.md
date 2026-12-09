@@ -17,13 +17,18 @@ so every goal lands on the beat. Free, for Windows and Mac. Runs only on your co
 
 ## Download
 
-Get the latest version from the Releases page of this repository:
+### [⬇ Download the latest version](https://github.com/1965fordF250/kirinuki/releases/latest)
 
-| Your computer | Download |
+That link opens the newest release. Scroll down to **Assets** and pick the file for your computer:
+
+| Your computer | File to download |
 |---|---|
-| Windows 10 or 11 (64-bit) | `Kirinuki-<version>-Windows-x64-Setup.exe` |
-| Mac with Apple Silicon (M1 or newer) | `Kirinuki-<version>-macOS-arm64.dmg` |
-| Mac with an Intel processor | `Kirinuki-<version>-macOS-x86_64.dmg` |
+| Windows 10 or 11 (64-bit) | [`Kirinuki-<version>-Windows-x64-Setup.exe`](https://github.com/1965fordF250/kirinuki/releases/latest) |
+| Mac with Apple Silicon (M1 or newer) | [`Kirinuki-<version>-macOS-arm64.dmg`](https://github.com/1965fordF250/kirinuki/releases/latest) |
+| Mac with an Intel processor | [`Kirinuki-<version>-macOS-x86_64.dmg`](https://github.com/1965fordF250/kirinuki/releases/latest) |
+
+Not sure which Mac you have? Click the Apple menu → **About This Mac**: "Chip: Apple M…" means Apple Silicon,
+"Processor: Intel" means Intel.
 
 ### First launch (one-time)
 
