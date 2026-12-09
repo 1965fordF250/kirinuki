@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0]
 
 Made for more games, and for clips with more than one big moment.
 
