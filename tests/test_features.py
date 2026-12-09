@@ -252,3 +252,18 @@ def test_youtube_offline_keeps_sign_in(monkeypatch, tmp_path):
     monkeypatch.setattr(youtube, "_post", offline)
     st = youtube.verify()
     assert st["connected"] and not st["expired"]
+
+
+def test_caption_phrases_never_overlap():
+    words = [{"t0": 8.0, "t1": 8.38, "text": "Oh,"}, {"t0": 8.38, "t1": 8.85, "text": "what"},
+             {"t0": 8.85, "t1": 9.08, "text": "a"}, {"t0": 9.08, "t1": 9.54, "text": "boy,"},
+             {"t0": 9.54, "t1": 9.9, "text": "huh?"}]
+    ass = engine.ass_script({"captions": True}, engine.FULL, 12.0, (), words)
+    spans = []
+    for line in ass.splitlines():
+        if line.startswith("Dialogue:") and ",Cap," in line:
+            f = line.split(",")
+            to_s = lambda x: sum(float(v) * m for v, m in zip(x.split(":"), (3600, 60, 1)))  # noqa: E731
+            spans.append((to_s(f[1]), to_s(f[2])))
+    spans.sort()
+    assert spans and all(a[1] <= b[0] + 1e-6 for a, b in zip(spans, spans[1:])), spans

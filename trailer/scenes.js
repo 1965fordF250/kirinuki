@@ -4,6 +4,7 @@
 
 const ASSETS = "../output/trailer/";
 const BEAT = 0.5;
+const SONG_LEN = 76;
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -51,7 +52,7 @@ function cornersAround(el, x, y, w, h, pad, arm, bw, scale = 1) {
 
 // ------------------------------------------------------------------ background
 function background(t) {
-  const beatAmp = t >= 14 && t < 50 ? (t >= 30 && t < 40 ? 0.35 : 0.18) : 0;
+  const beatAmp = t >= 14 && t < 70 ? (t >= 30 && t < 40 ? 0.35 : t >= 52 && t < 58 ? 0.26 : 0.18) : 0;
   const bp = t >= 8 ? pulse(t, lastBeat(t, 0), 0.22) * beatAmp : 0;
   const intro = seg(t, 0, 3);
   const a = $("glowA"), b = $("glowB");
@@ -244,9 +245,9 @@ function appScene(t) {
   const wOn = t >= 22.0 && t < 26.4;
   show($("ovWaveHead"), wOn); show($("ovDrop"), wOn);
   if (wOn) {
-    const wc = B.wavecanvas, songT = 30 + (t - 25) * 3, xAt = (st) => wc[0] + wc[2] * st / 56;
+    const wc = B.wavecanvas, songT = 30 + (t - 25) * 3, xAt = (st) => wc[0] + wc[2] * st / SONG_LEN;
     box($("ovWaveHead"), xAt(songT) - 3 * px, wc[1], 6 * px, wc[3]);
-    box($("ovDrop"), xAt(30), wc[1], wc[2] * 10 / 56, wc[3]);
+    box($("ovDrop"), xAt(30), wc[1], wc[2] * 10 / SONG_LEN, wc[3]);
     const beatAmp = t >= 25 ? 0.9 * pulse(t, lastBeat(t, 25), 0.16) : 0.25 * pulse(t, lastBeat(t, 22), 0.16);
     $("ovDrop").style.opacity = beatAmp.toFixed(3);
   }
@@ -335,8 +336,129 @@ function dropScene(t) {
   }
 }
 
-// ------------------------------------------------------------------ S8: enhance
-function enhScene(t) {
+// ------------------------------------------------------------------ S8: text + captions (40-44.3)
+// where the text sits in text1.mp4, as fractions of the 1080x1920 frame
+const TXT_RECTS = { title: [0.2, 0.155, 0.6, 0.105], goal: [0.25, 0.33, 0.5, 0.058],
+  caption: [0.23, 0.672, 0.54, 0.055], mark: [0.055, 0.083, 0.18, 0.034] };
+function textScene(t) {
+  const on = t >= 39.95 && t < 44.4;
+  show($("sText"), on);
+  if (!on) return;
+  const H = 960, W = 540, cx = 1350, top = 60;
+  const inn = eo3(seg(t, 40.0, 40.4)), out = eio(seg(t, 43.95, 44.35));
+  const ph = $("txPhone");
+  box(ph, cx - W / 2, top, W, H);
+  const bt = pulse(t, lastBeat(t, 40), 0.12);
+  ph.style.transform = `translateY(${(1 - inn) * 80 + 500 * out}px) scale(${lerp(0.9, 1, inn) * (1 + 0.012 * bt)})`;
+  ph.style.opacity = (seg(t, 40.0, 40.2) * (1 - out)).toFixed(3);
+  frame($("txImg"), "text1", t - 39.2);
+
+  const ki = eo3(seg(t, 40.1, 40.5)), hi = eo3(seg(t, 40.25, 40.75));
+  $("txKick").style.opacity = ki * (1 - out); $("txKick").style.transform = `translateY(${(1 - ki) * 30}px)`;
+  $("txHead").style.opacity = hi * (1 - out); $("txHead").style.transform = `translateY(${(1 - hi) * 40}px)`;
+  $("txText").style.transform = `translateX(${-200 * out}px)`;
+  const at = [40.5, 41.4, 42.2, 42.9];
+  at.forEach((a, k) => {
+    const b = $("t" + k), i = eo3(seg(t, a, a + 0.4));
+    b.style.left = "176px"; b.style.top = 610 + k * 74 + "px";
+    b.style.opacity = (i * (1 - out)).toFixed(3);
+    b.style.transform = `translateX(${(1 - i) * -40 - 200 * out}px)`;
+    b.style.color = t >= a && (k === 3 || t < at[k + 1]) ? "#9be9ff" : "#e6f2ff";
+  });
+  // corners jump to each piece of text as it is named
+  const toPx = (r) => [cx - W / 2 + r[0] * W, top + r[1] * H, r[2] * W, r[3] * H];
+  const keys = [[40.5, TXT_RECTS.title], [41.3, TXT_RECTS.title], [41.5, TXT_RECTS.goal], [42.1, TXT_RECTS.goal],
+    [42.3, TXT_RECTS.caption], [42.85, TXT_RECTS.caption], [43.05, TXT_RECTS.mark]].map(([k, r]) => [k, toPx(r)]);
+  const h = keyed(keys, t), c = $("txCorners");
+  c.style.opacity = (seg(t, 40.45, 40.65) * (1 - seg(t, 43.8, 44.0))).toFixed(3);
+  corners(c, h[0] - 12, h[1] - 10 + (1 - inn) * 80, h[2] + 24, h[3] + 20, Math.min(30, (h[3] + 20) / 2.2), 6);
+}
+
+// ------------------------------------------------------------------ S9: looks (44.3-52)
+const LOOK_SRC = ["look-rocket-league", "look-valorant", "look-fortnite", "look-cinematic", "look-vhs", "look-custom"];
+function looksScene(t) {
+  const on = t >= 44.25 && t < 52.05;
+  show($("sLooks"), on);
+  if (!on) return;
+  const W = 250, H = 444, gap = 38, x0 = 960 - (6 * W + 5 * gap) / 2, top = 330;
+  const out = eio(seg(t, 51.6, 52.0));
+  const bt = pulse(t, lastBeat(t, 44.5), 0.12);
+  const xs = [];
+  for (let k = 0; k < 6; k++) {
+    const at = 44.3 + k * 0.12, i = eback(seg(t, at, at + 0.45));
+    const x = x0 + k * (W + gap); xs.push(x);
+    const ph = $("lp" + k), sel = k === 5 ? eo3(seg(t, 47.65, 48.0)) : 0;
+    box(ph, x, top, W, H);
+    ph.style.borderRadius = "30px";
+    ph.style.transform = `translateY(${(1 - i) * 560 + 600 * out}px) scale(${(1 + 0.05 * sel) * (1 + 0.015 * bt)})`;
+    ph.style.opacity = (seg(t, at, at + 0.12) * (1 - out)).toFixed(3);
+    frame(ph.firstElementChild, LOOK_SRC[k], t - 45.5);
+    const n = $("ln" + k);
+    n.style.left = x - 40 + "px"; n.style.width = W + 80 + "px"; n.style.top = top + H + 30 + "px";
+    n.style.opacity = (seg(t, at + 0.3, at + 0.55) * (1 - out)).toFixed(3);
+    n.style.transform = `translateY(${600 * out}px) scale(${1 + 0.12 * sel})`;
+  }
+  const hi = eo3(seg(t, 46.3, 46.75)), oi = eo3(seg(t, 47.1, 47.55));
+  $("lkHead").style.opacity = hi * (1 - out); $("lkHead").style.transform = `translateY(${(1 - hi) * 40 - 120 * out}px)`;
+  $("lkOr").style.opacity = oi;
+  // the selection hops along the looks on the beat and lands on your own
+  const hop = clamp(Math.floor((t - 46.4) / 0.25), 0, 5), prev = Math.max(0, hop - 1);
+  const m = eio(seg(t, 46.4 + hop * 0.25, 46.4 + hop * 0.25 + 0.16));
+  const sx = lerp(xs[prev], xs[hop], hop === 0 ? 1 : m);
+  const sc = 1 + 0.05 * (hop === 5 ? m : 0);
+  const c = $("lkCorners");
+  c.style.opacity = (seg(t, 46.35, 46.5) * (1 - out)).toFixed(3);
+  cornersAround(c, sx, top + 600 * out, W, H, 18, 54, 8, sc * (1 + 0.04 * pulse(t, 48.5, 0.2)));
+}
+
+// ------------------------------------------------------------------ S10: preview, platforms, queue (52-58)
+let PV_CAM, PV_HL, PV_CAPS;
+function setupPreview() {
+  const P = R.preview;
+  const pv = pad(P.preview_box, 70);
+  const row = [P.make[0] - 40, P.platform[1] - 190, P.make[2] + 80, P.platform[3] + 420];
+  const queue = pad(P.queue, 110);
+  PV_CAM = [[51.9, pad(pv, 300)], [52.5, pv], [53.6, pv], [54.3, row], [56.6, row], [57.2, queue], [58.1, queue]];
+  PV_HL = [[52.4, P.preview_video], [53.6, P.preview_video], [54.25, P.plat_shorts], [54.75, P.plat_shorts],
+    [55.0, P.plat_tiktok], [55.6, P.plat_tiktok], [55.85, P.plat_reels], [56.6, P.plat_reels], [57.15, P.queue]];
+  PV_CAPS = [[52.35, 53.6, "05", "Quick preview, with safe zones"], [54.2, 56.6, "06", "Text clears each app's buttons"],
+    [57.0, 57.85, "07", "Queue up the next one"]];
+  setSrc($("shotP"), ASSETS + "ui/preview.png");
+}
+function previewScene(t) {
+  const on = t >= 51.9 && t < 58.1;
+  show($("sPrev"), on);
+  if (!on) return;
+  const win = $("win2");
+  box(win, 200, 72, VW, VH + 40);
+  const e = eo3(seg(t, 51.95, 52.8)), zoomOut = eio(seg(t, 57.7, 58.08));
+  win.style.transform = `perspective(2200px) rotateX(${lerp(-24, 0, e)}deg) translateY(${lerp(-380, 0, e)}px) scale(${lerp(0.84, 1, e) * (1 + 0.5 * zoomOut)})`;
+  win.style.opacity = (seg(t, 51.9, 52.25) * (1 - seg(t, 57.85, 58.08))).toFixed(3);
+  const r = keyed(PV_CAM, t), s = Math.min(VW / r[2], VH / r[3]);
+  const pg = R.preview.page, keep = (c, half, size) => (size > 2 * half ? clamp(c, half, size - half) : size / 2);
+  const ccx = keep(r[0] + r[2] / 2, VW / (2 * s), pg[2]), ccy = keep(r[1] + r[3] / 2, VH / (2 * s), pg[3]);
+  $("cam2").style.transform = `translate(${VW / 2 - ccx * s}px, ${VH / 2 - ccy * s}px) scale(${s})`;
+  const px = 1 / s, h = keyed(PV_HL, t), hc = $("pvCorners"), hp = 18 * px;
+  hc.style.opacity = (seg(t, 52.4, 52.7) * (1 - seg(t, 57.6, 57.85))).toFixed(3);
+  corners(hc, h[0] - hp, h[1] - hp, h[2] + 2 * hp, h[3] + 2 * hp, Math.min(54 * px, (h[3] + 2 * hp) / 2.4), 7 * px);
+  const cap = $("cap2");
+  let shown = false;
+  for (const [a, b, n, text] of PV_CAPS) {
+    if (t >= a - 0.05 && t < b + 0.05) {
+      const i = eo3(seg(t, a, a + 0.4)), o = seg(t, b - 0.3, b);
+      $("capN2").textContent = n; $("capT2").textContent = text;
+      cap.style.left = "140px"; cap.style.top = "838px";
+      cap.style.opacity = (i * (1 - o)).toFixed(3);
+      cap.style.transform = `translateX(${-50 * (1 - i)}px)`;
+      shown = true;
+    }
+  }
+  show(cap, shown);
+}
+
+// ------------------------------------------------------------------ S11: enhance (written for 40-46, shown at 58-64)
+function enhScene(t) { enhAt(t - 18); }
+function enhAt(t) {
   const on = t >= 39.95 && t < 46.1;
   show($("sEnh"), on);
   if (!on) return;
@@ -369,38 +491,49 @@ function enhScene(t) {
   });
 }
 
-// ------------------------------------------------------------------ S9: themes, Mac + Windows
+// ------------------------------------------------------------------ S12: themes, Mac + Windows, updates
 function themeScene(t) {
-  const on = t >= 45.95 && t < 50.05;
+  const on = t >= 63.95 && t < 70.05;
   show($("sThemes"), on);
   if (!on) return;
-  const out = eio(seg(t, 49.6, 50.0));
-  const cards = [["tc0", "dark", 500, 18, 46.0], ["tc1", "light", 1420, -18, 46.5], ["tc2", "blue", 960, 0, 47.0]];
+  const out = eio(seg(t, 69.6, 70.0));
+  const cards = [["tc0", "dark", 500, 18, 64.0], ["tc1", "light", 1420, -18, 64.5], ["tc2", "blue", 960, 0, 65.0]];
   const W = 760, H = 475;
   for (const [id, theme, cx, rot, at] of cards) {
     const el = $(id), i = eback(seg(t, at, at + 0.5));
-    box(el, cx - W / 2, 640 - H / 2 + 40, W, H);
+    box(el, cx - W / 2, 640 - H / 2 + 60, W, H);
     el.style.backgroundImage = `url(${ASSETS}ui/${theme}.png)`;
     el.style.zIndex = theme === "blue" ? 3 : 1;
-    const sc = (theme === "blue" ? 1.12 : 0.96) * (1 + 0.02 * pulse(t, lastBeat(t, 46), 0.12));
+    const sc = (theme === "blue" ? 1.12 : 0.96) * (1 + 0.02 * pulse(t, lastBeat(t, 64), 0.12));
     el.style.transform = `perspective(2000px) translateY(${(1 - i) * 620 + 200 * out}px) rotateY(${rot}deg) scale(${sc})`;
     el.style.opacity = (seg(t, at, at + 0.15) * (1 - out)).toFixed(3);
   }
-  const hi = eo3(seg(t, 46.2, 46.7)), si = eo3(seg(t, 47.5, 48.0));
+  const hi = eo3(seg(t, 64.2, 64.7)), si = eo3(seg(t, 65.4, 65.9));
   $("thHead").style.opacity = hi * (1 - out); $("thHead").style.transform = `translateY(${(1 - hi) * 40}px)`;
   $("thSub").style.opacity = si * (1 - out); $("thSub").style.transform = `translateY(${(1 - si) * 30}px)`;
+  // "And it updates itself": the app's own update button pops in
+  const u = R.blue.update, k = 0.82, pill = $("thPill"), pi = seg(t, 66.1, 66.55);
+  box(pill, 960 - u[2] * k / 2, 292, u[2] * k, u[3] * k);
+  pill.style.backgroundImage = `url(${ASSETS}ui/blue.png)`;
+  pill.style.backgroundSize = `${R.blue.page[2] * k}px auto`;
+  pill.style.backgroundPosition = `${-u[0] * k}px ${-u[1] * k}px`;
+  pill.style.opacity = (seg(t, 66.1, 66.2) * (1 - out)).toFixed(3);
+  pill.style.transform = `scale(${(t >= 66.1 ? eback(pi) : 0) * (1 + 0.05 * pulse(t, lastBeat(t, 66.5), 0.14))})`;
 }
 
 // ------------------------------------------------------------------ frame
 function renderAt(t) {
   pending.length = 0;
   background(t);
-  logoScene(t); rawScene(t); appScene(t); dropScene(t); enhScene(t); themeScene(t);
+  // the logo scene was written for a 56 s cut: its outro (50-56) now plays at 70-76
+  logoScene(t < 8.2 ? t : t >= 69 ? t - 20 : 30);
+  rawScene(t); appScene(t); dropScene(t); textScene(t); looksScene(t); previewScene(t); enhScene(t); themeScene(t);
   const flash = 0.55 * pulse(t, 11.0, 0.18) + 0.3 * pulse(t, 12.0, 0.15) + 0.85 * pulse(t, 30.0, 0.2)
     + [32, 34, 36, 38].reduce((a, g) => a + 0.45 * pulse(t, g, 0.13), 0) + 0.3 * pulse(t, 40.0, 0.15)
-    + 0.9 * pulse(t, 50.0, 0.3) + 0.25 * pulse(t, 14.0, 0.2);
+    + 0.25 * pulse(t, 44.3, 0.15) + 0.3 * pulse(t, 48.5, 0.14) + 0.4 * pulse(t, 52.0, 0.2) + 0.3 * pulse(t, 58.0, 0.15)
+    + 0.2 * pulse(t, 64.0, 0.15) + 0.9 * pulse(t, 70.0, 0.3) + 0.25 * pulse(t, 14.0, 0.2);
   $("flash").style.opacity = clamp(flash).toFixed(3);
-  $("fade").style.opacity = (seg(t, 0, 0.0001) < 1 ? 1 - seg(t, 0, 0.6) : 0) + eio(seg(t, 54.6, 56.0));
+  $("fade").style.opacity = (seg(t, 0, 0.0001) < 1 ? 1 - seg(t, 0, 0.6) : 0) + eio(seg(t, 74.6, 76.0));
   return Promise.all(pending.splice(0));
 }
 
@@ -410,6 +543,7 @@ async function init() {
   await document.fonts.ready;
   buildLogo();
   setupApp();
+  setupPreview();
   await Promise.all(pending.splice(0));
   for (const th of ["dark", "light", "blue"]) { const im = new Image(); im.src = `${ASSETS}ui/${th}.png`; await im.decode(); }
   window.renderAt = renderAt;

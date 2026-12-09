@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "output", "trailer")
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 FPS = 60
-LENGTH = 56.0
+LENGTH = 76.0
 SCALE = 2
 
 

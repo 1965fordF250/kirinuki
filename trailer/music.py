@@ -2,15 +2,17 @@
 
     python trailer/music.py out.wav
 
-120 BPM, 56 s, in F minor (Fm - Db - Ab - Eb, one chord per bar).  The arrangement
+120 BPM, 76 s, in F minor (Fm - Db - Ab - Eb, one chord per bar).  The arrangement
 follows the edit in trailer/scenes.js:
     0-8 s   intro: pad + filtered pluck, soft kick from 4 s
     8-14 s  groove starts (kick, bass, pluck)
     14-26 s features: full groove with hats and claps
     26-30 s build: snare roll, riser, filter opening
     30-40 s DROP: supersaw chords, lead, everything pumping
-    40-50 s groove, a little lighter
-    50-56 s final hit and pad tail
+    40-52 s groove, a little lighter (text, looks)
+    52-58 s lift: the lead hook comes back, open hats (preview + platforms)
+    58-70 s groove (enhance, themes)
+    70-76 s final hit and pad tail
 """
 import sys
 
@@ -21,7 +23,9 @@ SR = 48000
 BPM = 120
 BEAT = 60 / BPM
 BAR = 4 * BEAT
-LENGTH = 56.0
+LENGTH = 76.0
+END = 70.0                      # the final hit
+LIFT = (52.0, 58.0)             # the lead hook returns, quieter than the drop
 N = int(LENGTH * SR)
 rng = np.random.default_rng(7)
 
@@ -168,8 +172,8 @@ def build():
 
     # kick pattern
     kicks = [b for b in beats if (4 <= b < 8 and int(round(b / BEAT)) % 2 == 0)
-             or (8 <= b < 26) or (26 <= b < 29.5) or (30 <= b < 50)]
-    kicks += [50.0]
+             or (8 <= b < 26) or (26 <= b < 29.5) or (30 <= b < END)]
+    kicks += [END]
     for b in kicks:
         lvl = 0.55 if b < 8 else 1.0
         place(drums, kick(lvl), b, 0.95)
@@ -177,7 +181,7 @@ def build():
     # claps on 2 and 4 from 14 s, snare roll 26-30
     for b in beats:
         bi = int(round(b / BEAT))
-        if (14 <= b < 26 or 30 <= b < 50) and bi % 4 in (1, 3):
+        if (14 <= b < 26 or 30 <= b < END) and bi % 4 in (1, 3):
             place(drums, clap(), b, 0.55)
     roll_t = 26.0
     while roll_t < 30.0:
@@ -188,9 +192,10 @@ def build():
     # hats: 8ths with open hats on the off-beat
     for k in range(int(LENGTH / (BEAT / 2))):
         t = k * BEAT / 2
-        if 14 <= t < 26 or 30 <= t < 50:
+        if 14 <= t < 26 or 30 <= t < END:
             off = k % 2 == 1
-            place(drums, hat(open_=off and (30 <= t < 40)), t, 0.32 if off else 0.22, pan=0.25 if off else -0.2)
+            place(drums, hat(open_=off and (30 <= t < 40 or LIFT[0] <= t < LIFT[1])), t, 0.32 if off else 0.22,
+                  pan=0.25 if off else -0.2)
         elif 8 <= t < 14 and k % 2 == 1:
             place(drums, hat(), t, 0.16, pan=0.2)
 
@@ -201,18 +206,18 @@ def build():
         if 30 <= t < 40:
             if k % 4 != 0:
                 place(bass, np.repeat(bass_note(root, BEAT / 4 * 0.9)[:, None], 2, 1), t, 0.55)
-        elif (8 <= t < 26 or 40 <= t < 50) and k % 4 == 2:
+        elif (8 <= t < 26 or 40 <= t < END) and k % 4 == 2:
             place(bass, np.repeat(bass_note(root, BEAT / 2 * 0.9)[:, None], 2, 1), t, 0.6)
 
     # pad: whole song, slow attack, darker in the intro
     pad = buf()
     for bar in range(int(LENGTH / BAR)):
         t0 = bar * BAR
-        if t0 >= 56:
+        if t0 >= LENGTH:
             break
-        dur = BAR + 0.4 if t0 < 50 else 6.0
+        dur = BAR + 0.4 if t0 < END else LENGTH - END
         n = int(dur * SR)
-        e = env(n, 0.5, 10, sustain=1.0, release=0.6 if t0 < 50 else 4.0)
+        e = env(n, 0.5, 10, sustain=1.0, release=0.6 if t0 < END else 4.0)
         for m in PROG[chord_at(t0)]:
             place(pad, stereo_supersaw(m - 12, dur) * e[:, None], t0, 0.16)
     pad = sweep_lp(pad, lambda t: 500 + 2500 * min(1, max(0, (t - 4) / 22)) + (3000 if 30 <= t < 40 else 0))
@@ -223,7 +228,7 @@ def build():
     pattern = [0, 1, 2, 1, 2, 0, 1, 2]
     for k in range(int(LENGTH / (BEAT / 2))):
         t = k * BEAT / 2
-        if t >= 50 or 30 <= t < 40:
+        if t >= END or 30 <= t < 40:
             continue
         ch = PROG[chord_at(t)]
         m = ch[pattern[k % 8]] + 12
@@ -250,9 +255,17 @@ def build():
             dur = length * BEAT * 2
             n = int(dur * SR)
             place(lead, stereo_supersaw(m, dur) * env(n, 0.01, 0.6, 0.7, 0.05)[:, None], t, 0.14)
+    for rep in range(int((LIFT[1] - LIFT[0]) / (2 * BAR)) + 1):
+        for beat, m, length in hook:
+            t = LIFT[0] + rep * 2 * BAR + beat * BEAT * 2
+            if t >= LIFT[1]:
+                continue
+            dur = length * BEAT * 2
+            n = int(dur * SR)
+            place(lead, stereo_supersaw(m, dur) * env(n, 0.01, 0.6, 0.7, 0.05)[:, None], t, 0.075)
     music += lp(lead, 6000)
 
-    # FX: riser 26-30, reverse swell into 30, impacts at 30 and 50, downlifter at 40
+    # FX: riser 26-30, reverse swell into 30, impacts at 30, LIFT and END, downlifters at 40 and the end of LIFT
     n = int(4 * SR)
     t = np.arange(n) / SR
     noise = rng.standard_normal(n)
@@ -260,7 +273,12 @@ def build():
     riser *= ((t / 4) ** 2)[:, None]
     tone = np.sin(2 * np.pi * np.cumsum(200 + 900 * (t / 4) ** 2) / SR) * (t / 4) ** 2
     place(fx, riser * 0.35 + np.repeat(tone[:, None], 2, 1) * 0.08, 26.0)
-    for at, size in ((30.0, 1.0), (50.0, 1.2)):
+    small = int(2 * SR)                       # a short riser into the lift
+    st = np.arange(small) / SR
+    rise2 = sweep_lp(np.stack([rng.standard_normal(small), rng.standard_normal(small)], 1),
+                     lambda tt: 400 + 6000 * (tt / 2) ** 2) * ((st / 2) ** 2)[:, None]
+    place(fx, rise2 * 0.22, LIFT[0] - 2.0)
+    for at, size in ((30.0, 1.0), (LIFT[0], 0.45), (END, 1.2)):
         m = int(3 * SR)
         tt = np.arange(m) / SR
         boom = np.sin(2 * np.pi * np.cumsum(38 + 60 * np.exp(-tt / 0.08)) / SR) * np.exp(-tt / 0.9)
@@ -270,6 +288,7 @@ def build():
     tt = np.arange(m) / SR
     down = sweep_lp(np.stack([rng.standard_normal(m)] * 2, 1), lambda x: 8000 * np.exp(-x * 2.5)) * np.exp(-tt / 0.8)[:, None]
     place(fx, down * 0.25, 40.0)
+    place(fx, down * 0.15, LIFT[1])
     sw = int(1.0 * SR)
     swell = hp(rng.standard_normal(sw), 2000) * np.linspace(0, 1, sw) ** 3
     place(fx, np.stack([swell, swell[::-1][::-1]], 1), 29.0, 0.25)
@@ -288,7 +307,8 @@ def build():
 
     # section levels, so the drop is clearly the biggest moment
     pts = [(0, 0.55), (8, 0.5), (13.9, 0.5), (14, 0.62), (26, 0.62), (29.95, 0.8), (30, 1.0), (39.9, 1.0),
-           (40, 0.72), (49.9, 0.75), (50, 1.0), (56, 1.0)]
+           (40, 0.72), (LIFT[0] - 0.1, 0.75), (LIFT[0], 0.86), (LIFT[1] - 0.1, 0.86), (LIFT[1], 0.72),
+           (END - 0.1, 0.76), (END, 1.0), (LENGTH, 1.0)]
     tt = np.arange(N) / SR
     auto = np.interp(tt, [p[0] for p in pts], [p[1] for p in pts])[:, None]
     mix = (drums * 0.8 + bass * 0.9 + music + wet * 0.6) * auto + fx * 0.8

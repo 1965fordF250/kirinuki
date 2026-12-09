@@ -30,7 +30,7 @@ OUT = os.path.join(ROOT, "output", "trailer")
 VO_DIR = os.path.join(OUT, "vo")
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 SR = 48000
-LENGTH = 56.0
+LENGTH = 76.0
 
 VOICE, SPEED, LANG = "af_heart", 0.95, "en-us"
 MAX_SPEED = 1.10            # how far a line may be sped up to fit its window
@@ -52,9 +52,12 @@ CUES = {
     "04_goals": (18.4, 21.6),
     "05_drop": (22.3, 25.9),
     "06_cut": (26.3, 29.7),
-    "07_enhance": (40.5, 45.8),
-    "08_free": (46.3, 49.9),
-    "09_outro": (50.9, 55.0),
+    "07_text": (40.5, 45.8),
+    "08_looks": (46.4, 51.6),
+    "09_preview": (52.4, 57.8),
+    "10_enhance": (58.5, 63.8),
+    "11_free": (64.3, 69.7),
+    "12_outro": (70.9, 75.0),
 }
 
 _kokoro = None

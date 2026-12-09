@@ -512,11 +512,13 @@ def ass_script(opts, cv, total, goals=(), words=()):
                rf"{{\pos({num(cx)},{num(cv.h * 0.36)})\q2\fs{int(size)}}}" + POP + text, 3)
     cap_y = min(cv.h - z["bottom"] - 90 * s, cv.h * 0.70)
     hi = r"{\c&H0033D6FF&\fscx108\fscy108}"
-    for ph in caption_phrases(list(words)):
+    phrases = caption_phrases(list(words))
+    for k, ph in enumerate(phrases):
         texts = [_ass_text(w["text"]).upper() for w in ph]
+        nxt = phrases[k + 1][0]["t0"] if k + 1 < len(phrases) else total   # never two phrases at once
         for i, w in enumerate(ph):
             a = w["t0"]
-            b = ph[i + 1]["t0"] if i + 1 < len(ph) else min(w["t1"] + 0.25, total)
+            b = ph[i + 1]["t0"] if i + 1 < len(ph) else min(w["t1"] + 0.25, total, nxt)
             if b <= a or a >= total:
                 continue
             parts = [(hi + t + r"{\r}") if j == i else t for j, t in enumerate(texts)]

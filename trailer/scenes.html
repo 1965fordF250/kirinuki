@@ -51,15 +51,15 @@ body { font-family: "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sa
 .corners i { position: absolute; width: 0; height: 0; border-color: #7fe3ff; border-style: solid; border-width: 0; }
 
 /* app window */
-#win { position: absolute; border-radius: 22px; overflow: hidden; background: #020a1d;
+#win, #win2 { position: absolute; border-radius: 22px; overflow: hidden; background: #020a1d;
   box-shadow: 0 0 0 1.5px rgba(160,210,255,.28), 0 50px 140px rgba(0,0,0,.7), 0 0 200px rgba(47,107,255,.25); }
-#winbar { position: absolute; left: 0; right: 0; top: 0; height: 40px; background: #0b1430; display: flex; align-items: center; gap: 9px; padding-left: 18px;
+.winbar { position: absolute; left: 0; right: 0; top: 0; height: 40px; background: #0b1430; display: flex; align-items: center; gap: 9px; padding-left: 18px;
   border-bottom: 1px solid rgba(160,210,255,.14); }
-#winbar b { width: 13px; height: 13px; border-radius: 50%; display: block; }
-#winbar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 600; color: #9fb6dd; }
-#view { position: absolute; left: 0; right: 0; top: 40px; bottom: 0; overflow: hidden; }
-#cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-#cam img.shot { position: absolute; left: 0; top: 0; }
+.winbar b { width: 13px; height: 13px; border-radius: 50%; display: block; }
+.winbar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 600; color: #9fb6dd; }
+#view, #view2 { position: absolute; left: 0; right: 0; top: 40px; bottom: 0; overflow: hidden; }
+#cam, #cam2 { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#cam img.shot, #cam2 img.shot { position: absolute; left: 0; top: 0; }
 .ov { position: absolute; }
 
 .caption { position: absolute; padding: 22px 34px 24px; border-radius: 22px; background: rgba(3,10,28,.78);
@@ -73,6 +73,9 @@ body { font-family: "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sa
   background: linear-gradient(135deg, #9be9ff, #3d7bff); }
 .card3d { position: absolute; border-radius: 18px; background-repeat: no-repeat; background-size: 100% auto;
   box-shadow: 0 0 0 1.5px rgba(160,210,255,.3), 0 40px 100px rgba(0,0,0,.65); }
+.lookname { position: absolute; font-size: 25px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; text-align: center; color: #cfe6ff; }
+.pill { position: absolute; border-radius: 999px; background-repeat: no-repeat;
+  box-shadow: 0 0 0 2px rgba(155,233,255,.55), 0 18px 50px rgba(0,0,0,.5), 0 0 70px rgba(95,212,255,.55); }
 .label { position: absolute; font-size: 26px; font-weight: 800; letter-spacing: .2em; padding: 8px 16px; border-radius: 10px;
   background: rgba(2,8,22,.75); white-space: nowrap; }
 </style>
@@ -109,7 +112,7 @@ body { font-family: "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sa
   <!-- S3-S6: the app -->
   <div id="sApp" class="scene">
     <div id="win">
-      <div id="winbar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b><span>Kirinuki</span></div>
+      <div id="winbar" class="winbar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b><span>Kirinuki</span></div>
       <div id="view">
         <div id="cam">
           <img id="shotA" class="shot"><img id="shotB" class="shot">
@@ -138,7 +141,43 @@ body { font-family: "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sa
     <div id="dropCorners" class="corners"><i></i><i></i><i></i><i></i></div>
   </div>
 
-  <!-- S8: enhance -->
+  <!-- S8: text + captions -->
+  <div id="sText" class="scene">
+    <div id="txText" style="position:absolute;left:170px;top:250px">
+      <div class="kicker" id="txKick">Text + captions</div>
+      <div class="head" id="txHead" style="margin-top:18px;white-space:nowrap">Say it<br><span class="grad">out loud.</span></div>
+    </div>
+    <div id="t0" class="bullet">Title card</div><div id="t1" class="bullet">Goal text</div>
+    <div id="t2" class="bullet">Captions from your voice chat</div><div id="t3" class="bullet">Your channel name</div>
+    <div id="txPhone" class="phone"><img id="txImg"></div>
+    <div id="txCorners" class="corners"><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <!-- S9: looks -->
+  <div id="sLooks" class="scene">
+    <div id="lkHead" class="head" style="position:absolute;width:100%;text-align:center;top:70px;font-size:92px">Pick a look<span id="lkOr">, or <span class="grad">make your own.</span></span></div>
+    <div id="lp0" class="phone"><img></div><div id="lp1" class="phone"><img></div><div id="lp2" class="phone"><img></div>
+    <div id="lp3" class="phone"><img></div><div id="lp4" class="phone"><img></div><div id="lp5" class="phone"><img></div>
+    <div id="ln0" class="lookname">Rocket League</div><div id="ln1" class="lookname">Valorant</div><div id="ln2" class="lookname">Fortnite</div>
+    <div id="ln3" class="lookname">Cinematic</div><div id="ln4" class="lookname">VHS</div><div id="ln5" class="lookname"><span class="grad">★ Your look</span></div>
+    <div id="lkCorners" class="corners"><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <!-- S10: preview, platforms, queue -->
+  <div id="sPrev" class="scene">
+    <div id="win2">
+      <div class="winbar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b><span>Kirinuki</span></div>
+      <div id="view2">
+        <div id="cam2">
+          <img id="shotP" class="shot">
+          <div id="pvCorners" class="corners"><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+    <div id="cap2" class="caption"><div class="n" id="capN2"></div><div class="t" id="capT2"></div></div>
+  </div>
+
+  <!-- S11: enhance -->
   <div id="sEnh" class="scene">
     <div id="enhText" style="position:absolute;left:170px;top:250px">
       <div class="kicker" id="enhKick">Enhance only</div>
@@ -154,11 +193,12 @@ body { font-family: "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sa
     </div>
   </div>
 
-  <!-- S9: themes + platforms -->
+  <!-- S12: themes, Mac + Windows, updates -->
   <div id="sThemes" class="scene">
     <div id="tc0" class="card3d"></div><div id="tc1" class="card3d"></div><div id="tc2" class="card3d"></div>
     <div id="thHead" class="head" style="position:absolute;width:100%;text-align:center;top:96px;font-size:96px">Free for <span class="grad">Mac</span> and <span class="grad">Windows</span>.</div>
-    <div id="thSub" class="sub" style="position:absolute;width:100%;text-align:center;top:212px">Dark, Light and Blue themes. Runs on your computer; nothing is uploaded.</div>
+    <div id="thSub" class="sub" style="position:absolute;width:100%;text-align:center;top:212px">Dark, Light and Blue themes. Runs on your computer.</div>
+    <div id="thPill" class="pill"></div>
   </div>
 
   <div id="vignette"></div>
